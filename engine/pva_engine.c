@@ -1242,9 +1242,9 @@ static int cmd_fav_del(void)
 static int cmd_cfg_load(void)
 {
     char fp[PATH_MAX_LEN + 8];
-    static char t[PVA_CFG_MAX + 1];
+    char *t = pva_cfg_buffer();             // (read straight into the settings' own text)
     UINT got = 0;
-    if (mounted || do_mount())
+    if (t && (mounted || do_mount()))
     {
         fs_refresh();
         fatfs_path(fp, sizeof fp, CFG_FILE);
@@ -1256,7 +1256,7 @@ static int cmd_cfg_load(void)
             if (fr != FR_OK) got = 0;
         }
     }
-    pva_cfg_load(t, got);
+    pva_cfg_load(t ? t : "", got);
     pva_art_recount();
     pva_clock_enable();
     alarm_apply();
@@ -2999,6 +2999,7 @@ void pva_core1_init(void)
     // whose arena's last 46 KB are the covers' (online)
     size_t news_keep = PVA_NEWS_KEEP;
     bool net_ok = pva_net_init(news_keep);
+    pva_cfg_setup();                    // (the settings' text: from the stream RAM's spare part)
     pva_viz_init();                     // takes some of the stream RAM; before the directory
     if (net_ok && news_keep) pva_news_init(news_keep);
     if (net_ok && !pva_web_init()) pva_log("web: no memory");

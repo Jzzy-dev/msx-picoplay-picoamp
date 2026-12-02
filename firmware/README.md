@@ -15,6 +15,13 @@ What it changes:
     the ROM's 16 KB bank in page 1 is chosen at 6000h (as ASCII16).
   * The UART link to the ESP-01 for the engine (an IRQ ring), and core 1 running the engine.
   * The bus loop applies pending writes before it answers a read.
+* The USB cable (PicoAmp's type only): `pva_hal_net_*` send the engine's ESP requests over
+  the USB port (a TinyUSB CDC device, `pvaudio/pva_usb*.c`) when PicoAmp for Windows answers
+  there, else over the UART; core 1 polls it. `tusb_config.h` has the device role next to the
+  host one (each started by itself: `tuh_init(0)` for USB storage, a device in PicoAmp's
+  type); the device stack runs from flash (`CMakeLists.txt`), and the engine's UART ring is
+  the USB storage's read buffer (`storage/sunrise_ide.*`: `sunrise_usb_spare_buffer()`; the
+  engine's types never start the USB host), so the RAM leaves the heap its room.
 * `pico/loadrom/CMakeLists.txt`: the engine's sources, the MP3 allocator dispatch
   (`audio/mp3_alloc_dispatch.*`, so the engine and the existing MP3 player share picomp3lib),
   and the SE-ONE emulation (`seone/`).

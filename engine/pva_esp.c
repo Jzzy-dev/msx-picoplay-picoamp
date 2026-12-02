@@ -96,6 +96,7 @@ void pva_esp_release(void)
 }
 
 bool pva_esp_link_open(void) { return link_open; }
+bool pva_esp_quiet(void) { return !link_open || (!busy && !draining); }
 
 void pva_esp_request(pva_esp_slot_t *s, uint8_t fn, const uint8_t *a, size_t n, const uint8_t *b, size_t m, uint32_t timeout)
 {

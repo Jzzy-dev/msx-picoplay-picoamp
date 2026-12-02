@@ -42,6 +42,13 @@ https://www.youtube.com/embed/hVLpiqQKfts?si=i2GK5ZjUDZk3-P4l
 |---|---|
 | <img width="2068" height="2262" alt="Picture1" src="https://github.com/user-attachments/assets/efd2d146-1bb1-4904-94c4-b3e852ee332e" /> | <img width="1195" height="1119" alt="PIcoAmpWinlyrics" src="https://github.com/user-attachments/assets/95dddcd8-2f98-4449-ae9b-a03dbd54854f" /> |
 
+**v1.9** (engine 0.22): the USB cable. With a USB cable from the PicoVerse to the PC,
+[PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp) is PicoAmp's network instead
+of the ESP-01: radio, covers, lyrics, news, markets, weather, Sonos, Network and the MSX
+link over the PC's own network (https too), about six times as fast. Pull the cable and the
+ESP-01 takes over again; without an ESP-01 the cable alone does it. See `picoamp/README.md`,
+section The USB cable.
+
 **v1.8** (engine 0.21): Network. The root's **Network** folder plays the music of the other
 computers in the house as folders: PicoAmp for Windows' music folder, and the UPnP / DLNA
 media servers of the network (a NAS, Windows Media Player's sharing, Plex, Jellyfin,
@@ -143,7 +150,7 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 | File | What |
 |------|------|
 | `picoamp_wifi.uf2` | **PicoAmp**: flash it and the MSX2 boots into PICOAMP. With the ESP-01 WiFi (internet radio) |
-| `picoamp.uf2` | the same without WiFi |
+| `picoamp.uf2` | the same without the ESP-01 (with a USB cable to PicoAmp for Windows: the PC's network) |
 | `picoplay_wifi.uf2` | **PicoPlay** firmware: Nextor (Sunrise IDE on the microSD), the 1 MB mapper, the engine and the WiFi, for SymbOS / MSX-DOS with `PICOPLAY.EXE`, `PICOAMP.COM`, `PVTEST.COM` |
 | `picoplay.uf2` | the same without WiFi |
 | `PICOAMP.COM`, `PICOAMP.ROM` | the MSX2 player for MSX-DOS, and as a cartridge ROM (64 KB: four banks, the program and its clock, weather, news, markets, lyrics and pictures pages) |
@@ -211,7 +218,10 @@ loadrom -pa -w -o picoamp_wifi.uf2
 ```
 
 * The v1.7 `.uf2` files were made with the Pico SDK 2.3.1 and GCC 15.2 (xPack), as the
-  firmware's README says; `firmware/check-heap.sh build` wants 3 KB of heap at least.
+  firmware's README says; the v1.9 ones with the SDK 2.3.1 and GCC 14.2.1 (4 KB of heap);
+  `firmware/check-heap.sh build` wants 3 KB of heap at least.
+* USB cable test: `make -C .../pvaudio/tests usb_e2e` (see its Makefile): the engine's link
+  over a pty to PicoAmp for Windows' test build.
 * Libraries: [no-OS-FatFS-SD-SDIO-SPI-RPi-Pico](https://github.com/carlk3/no-OS-FatFS-SD-SDIO-SPI-RPi-Pico)
   and [picomp3lib](https://github.com/ikjordan/picomp3lib) (Helix MP3), the
   [Pico SDK 2.2.0](https://github.com/raspberrypi/pico-sdk) and
