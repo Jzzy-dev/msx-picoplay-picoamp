@@ -23,6 +23,12 @@ buffers.o: $(MP3)/buffers.c hostinc/ffconf.h
 host_pva: hostinc/ffconf.h host_pva.c host_hal.c host_esp.c buffers.o $(PVA) ../pva_proto.h ../pva_internal.h
 	$(CC) $(CFLAGS) -o $@ host_pva.c host_hal.c host_esp.c buffers.o $(PVA) $(FATSRC) $(MP3SRC) -w -lm
 
+# the USB cable end to end: the engine's link over a pty to PicoAmp for Windows' test build, which
+# fetches a file from a local web server (plain and as https).
+#   make usb_e2e && ./usb_e2e <win-picoamp>/build/picoamp_test <its config dir> localhost <port> /<file> <its size>
+usb_e2e: usb_e2e.c ../pva_usb.c ../pva_esp.c ../pva_internal.h hostinc/ffconf.h
+	$(CC) $(CFLAGS) -o $@ usb_e2e.c ../pva_usb.c ../pva_esp.c
+
 run: host_pva
 	./host_pva $(ASSETS)
 

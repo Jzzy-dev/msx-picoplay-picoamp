@@ -123,6 +123,8 @@ bool pva_esp_finished(const pva_esp_slot_t *s);
 void pva_esp_clear(pva_esp_slot_t *s);
 void pva_esp_shorten(pva_esp_slot_t *s, uint32_t ms);
 void pva_esp_io(void);
+bool pva_esp_quiet(void);       // no request on the wire (the link may change transport now)
+
 uint8_t pva_net_conn(void);     // the stream's ESP connection (0 = none)
 uint8_t *pva_net_spare(size_t *size);   // stream RAM the ring does not use
 void   pva_net_lend_tls(bool on);     // a web request borrows the stream's TLS connection (the ESP-01 has one)
@@ -272,6 +274,8 @@ uint16_t pva_web_http(void);
 // settings text, PICOAMP.INI (pva_cfg.c)
 #define PVA_CFG_MAX         1000u   // the MSX reads it in one reply
 void        pva_cfg_load(const char *t, size_t n);
+void        pva_cfg_setup(void);            // its text in the arena (pva_core1_init)
+char       *pva_cfg_buffer(void);           // (PVA_CFG_MAX + 1 bytes to read the file into; NULL before setup)
 const char *pva_cfg_text(size_t *n);
 bool        pva_cfg_get(const char *sk, char *out, size_t size);   // "section.key"
 bool        pva_cfg_set(const char *sk, const char *val);          // false: no room

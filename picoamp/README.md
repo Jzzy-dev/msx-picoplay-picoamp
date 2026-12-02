@@ -256,6 +256,28 @@ the seek bar and `,` `.` seeking, as files from the card.
 * Nothing found: an ESP-01 firmware without UDP finds no media servers (the PC, given in
   `PICOAMP.INI`, still shows); some routers keep the search from the servers too.
 
+### The USB cable
+
+**The USB cable** (engine 0.22): with a USB cable from the PicoVerse's USB port to the PC,
+[PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp) can be PicoAmp's network
+instead of the ESP-01: everything the engine fetches (internet radio, the station
+directory, covers, lyrics, the clock's time, weather, news, markets, Sonos, Network, the MSX
+link) goes over the cable and the PC's own network, its https included, about six times as
+fast as the ESP-01's link.
+
+* Only in the PicoAmp firmware (`picoamp*.uf2`, ROM type 23): there the USB port is not used
+  for USB storage, so it can be a serial port to the PC. PicoPlay (Nextor) is unchanged.
+* PicoAmp for Windows (with the USB cable on in its settings, as for PicoTube) finds the
+  port by itself and answers; from the next quiet moment on the engine's requests go over
+  the cable. Pull the cable or close PicoAmp for Windows, and the ESP-01 again (a request on
+  its way then fails once, as a dropped WiFi would).
+* Without an ESP-01 (`picoamp.uf2`) the cable alone gives PicoAmp its network.
+* https: the ESP-01 would encrypt it; over the cable the PC makes the request with its own
+  HTTPS client (WinHTTP: the system's certificates) and gives the reply back.
+* How it works: `engine/pva_usb.c` (the hello "PICOAMP USB 1", the answer "VESP 1", the
+  switch between two requests), `engine/pva_usb_pico.c` (TinyUSB's CDC device, Raspberry Pi's
+  VID 2E8A, PID 000A); the same UNAPI ESP8266 requests as over the UART.
+
 ### Clock
 
 C opens a page with the time, digital or analog, for having the MSX on with

@@ -1,5 +1,5 @@
 diff --git a/2350/software/loadrom.pio/pico/loadrom/CMakeLists.txt b/2350/software/loadrom.pio/pico/loadrom/CMakeLists.txt
-index f47778a..9af4127 100644
+index f47778a..c4283ba 100644
 --- a/2350/software/loadrom.pio/pico/loadrom/CMakeLists.txt
 +++ b/2350/software/loadrom.pio/pico/loadrom/CMakeLists.txt
 @@ -45,6 +45,11 @@ pico_sdk_init()
@@ -14,7 +14,7 @@ index f47778a..9af4127 100644
  # add_compile_options(-O3)
  
  # Add executable. Default name is the project name, version 0.1
-@@ -59,6 +64,35 @@ add_executable(loadrom
+@@ -59,6 +64,37 @@ add_executable(loadrom
      storage/sunrise_sd.c
      storage/flash_sd.c
      storage/hw_config.c
@@ -47,24 +47,34 @@ index f47778a..9af4127 100644
 +    pvaudio/pva_cover.c
 +    pvaudio/tjpgd/tjpgd.c
 +    pvaudio/pva_hal_pico.c
++    pvaudio/pva_usb.c
++    pvaudio/pva_usb_pico.c
      )
  
  pico_generate_pio_header(loadrom ${CMAKE_CURRENT_LIST_DIR}/msx_bus.pio)
-@@ -82,10 +116,19 @@ target_link_libraries(loadrom
+@@ -82,10 +118,27 @@ target_link_libraries(loadrom
      hardware_uart
      tinyusb_board
      tinyusb_host
 -    no-OS-FatFS-SD-SDIO-SPI-RPi-Pico)
++    tinyusb_device
++    pico_unique_id
 +    no-OS-FatFS-SD-SDIO-SPI-RPi-Pico
 +    picomp3lib)
++
++# the USB device stack (PicoAmp's cable to the PC) runs from flash: its RAM is short
++set_source_files_properties(
++    ${PICO_SDK_PATH}/lib/tinyusb/src/portable/raspberrypi/rp2040/dcd_rp2040.c
++    ${PICO_SDK_PATH}/lib/tinyusb/src/device/usbd.c
++    PROPERTIES COMPILE_DEFINITIONS "__not_in_flash_func(f)=f;__no_inline_not_in_flash_func(f)=__attribute__((noinline)) f")
 +
 +set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/lib/picomp3lib/src/buffers.c PROPERTIES
 +    COMPILE_DEFINITIONS "MPDEC_ALLOCATOR=pv_mp3_alloc"
 +    COMPILE_OPTIONS "-include;${CMAKE_CURRENT_LIST_DIR}/audio/mp3_alloc_dispatch.h")
- 
++
 +# FatFs's long-file-name buffers from the engine's arena while it runs (pvaudio/pva_hal_pico.c)
 +target_link_options(loadrom PRIVATE "LINKER:--wrap=ff_memalloc" "LINKER:--wrap=ff_memfree")
-+
+ 
  target_compile_definitions(loadrom PRIVATE
      PICO_AUDIO_I2S_PIO=0
 +    PICO_PANIC_FUNCTION=pva_panic
@@ -144,7 +154,7 @@ index 0000000..9c5c4dd
 +
 +#endif
 diff --git a/2350/software/loadrom.pio/pico/loadrom/loadrom.c b/2350/software/loadrom.pio/pico/loadrom/loadrom.c
-index bb5438d..e969b5a 100644
+index bb5438d..4ce761e 100644
 --- a/2350/software/loadrom.pio/pico/loadrom/loadrom.c
 +++ b/2350/software/loadrom.pio/pico/loadrom/loadrom.c
 @@ -39,6 +39,8 @@
@@ -175,7 +185,7 @@ index bb5438d..e969b5a 100644
  }
  
  static inline uint8_t decode_base_rom_type(uint8_t rom_type, const char *rom_name)
-@@ -189,6 +193,18 @@ static uint32_t wifi_uart_baud = WIFI_UART_DEFAULT_BAUD;
+@@ -189,6 +193,20 @@ static uint32_t wifi_uart_baud = WIFI_UART_DEFAULT_BAUD;
  static uint32_t wifi_tx_busy_deadline_us = 0u;
  static bool wifi_rx_underrun = false;
  
@@ -186,7 +196,9 @@ index bb5438d..e969b5a 100644
 +#define PVA_ESP_RX_SIZE 4096u
 +static volatile bool wifi_engine_owned = false;
 +static bool wifi_link_present = false;
-+static uint8_t pva_esp_rx[PVA_ESP_RX_SIZE];
++// (the ring is the USB storage's read buffer: the engine's ROM types never use USB
++// storage, and the RAM is needed for the USB cable's device stack in PicoAmp's)
++static uint8_t *pva_esp_rx;
 +static volatile uint32_t pva_esp_rx_head = 0u;    // IRQ
 +static volatile uint32_t pva_esp_rx_tail = 0u;    // core 1
 +static volatile uint32_t pva_esp_rx_lost = 0u;
@@ -194,7 +206,7 @@ index bb5438d..e969b5a 100644
  static inline void __not_in_flash_func(wifi_reset_fifo)(void)
  {
      uint32_t irq_state = save_and_disable_interrupts();
-@@ -259,7 +275,7 @@ static inline void __not_in_flash_func(wifi_pio_tx_reset)(void)
+@@ -259,7 +277,7 @@ static inline void __not_in_flash_func(wifi_pio_tx_reset)(void)
  
  static inline void __not_in_flash_func(wifi_service_rx)(void)
  {
@@ -203,7 +215,7 @@ index bb5438d..e969b5a 100644
      {
          return;
      }
-@@ -278,6 +294,16 @@ static void __not_in_flash_func(wifi_uart_rx_irq)(void)
+@@ -278,6 +296,16 @@ static void __not_in_flash_func(wifi_uart_rx_irq)(void)
      while (uart_is_readable(WIFI_UART_INSTANCE))
      {
          uint8_t b = (uint8_t)uart_getc(WIFI_UART_INSTANCE);
@@ -220,7 +232,7 @@ index bb5438d..e969b5a 100644
          if (wifi_rx_count < WIFI_RX_FIFO_SIZE)
          {
              wifi_rx_fifo[wifi_rx_head] = b;
-@@ -332,6 +358,11 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
+@@ -332,6 +360,11 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
  {
      wifi_uart_init_once();
  
@@ -232,7 +244,7 @@ index bb5438d..e969b5a 100644
      if (cmd == 20u)
      {
          wifi_reset_fifo();
-@@ -343,6 +374,8 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
+@@ -343,6 +376,8 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
  static inline uint8_t __not_in_flash_func(wifi_status_read)(void)
  {
      wifi_uart_init_once();
@@ -241,7 +253,7 @@ index bb5438d..e969b5a 100644
      wifi_service_rx();
  
      uint8_t status = WIFI_STATUS_QUICK_RX | WIFI_STATUS_FREE_BITS;
-@@ -372,6 +405,8 @@ static inline uint8_t __not_in_flash_func(wifi_status_read)(void)
+@@ -372,6 +407,8 @@ static inline uint8_t __not_in_flash_func(wifi_status_read)(void)
  static inline uint8_t __not_in_flash_func(wifi_data_read)(void)
  {
      wifi_uart_init_once();
@@ -250,7 +262,7 @@ index bb5438d..e969b5a 100644
  
      uint8_t data;
      wifi_service_rx();
-@@ -409,6 +444,8 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
+@@ -409,6 +446,8 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
      if (addr == WIFI_MEM_DATA_ADDR)
      {
          wifi_uart_init_once();
@@ -259,20 +271,25 @@ index bb5438d..e969b5a 100644
          uart_putc_raw(WIFI_UART_INSTANCE, (char)data);
          wifi_tx_busy_deadline_us = time_us_32() + wifi_uart_frame_time_us();
          return true;
-@@ -417,6 +454,67 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
+@@ -417,6 +456,86 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
      return false;
  }
  
 +// ---- PicoVerse Audio Engine: ESP link and stream RAM (core 1) ----
++// The ESP's requests go to the ESP-01 (the UART), or, in PicoAmp's ROM type, over
++// a USB cable to PicoAmp for Windows when it answers there (pvaudio/pva_usb.c).
++static bool pva_usb_allowed;                // (PicoAmp's type: the USB port is not a host there)
++static bool pva_net_was_usb;
++
 +bool pva_hal_net_present(void)
 +{
-+    return wifi_link_present && wifi_uart_ready;
++    return (wifi_link_present && wifi_uart_ready) || (pva_usb_allowed && pva_usb_on());
 +}
 +
 +bool pva_hal_net_open(void)
 +{
 +    if (!wifi_link_present || !wifi_uart_ready)
-+        return false;
++        return pva_usb_allowed && pva_usb_on();
 +    pva_esp_rx_tail = pva_esp_rx_head;
 +    pva_esp_rx_lost = 0u;
 +    __dmb();
@@ -285,6 +302,8 @@ index bb5438d..e969b5a 100644
 +
 +void pva_hal_net_close(void)
 +{
++    if (!wifi_engine_owned)
++        return;                             // (only the cable: the UART was not the engine's)
 +    // wait for the last request bytes to leave the UART
 +    uint32_t t0 = time_us_32();
 +    while (wifi_hw_tx_busy() && time_us_32() - t0 < 5000u) { }
@@ -294,7 +313,11 @@ index bb5438d..e969b5a 100644
 +
 +size_t pva_hal_net_write(const uint8_t *p, size_t n)
 +{
++    if (pva_usb_allowed && pva_usb_on())
++        return pva_usb_hal_write(p, n);
 +    size_t done = 0;
++    if (!wifi_engine_owned)
++        return 0;                           // (no ESP-01: only the cable was there)
 +    while (done < n && uart_is_writable(WIFI_UART_INSTANCE))
 +        uart_putc_raw(WIFI_UART_INSTANCE, (char)p[done++]);
 +    return done;
@@ -302,6 +325,14 @@ index bb5438d..e969b5a 100644
 +
 +size_t pva_hal_net_read(uint8_t *p, size_t n)
 +{
++    bool usb = pva_usb_allowed && pva_usb_on();
++    if (usb != pva_net_was_usb)
++    {
++        pva_net_was_usb = usb;
++        pva_esp_rx_tail = pva_esp_rx_head;  // (the other way's old bytes: not for this request)
++    }
++    if (usb)
++        return pva_usb_hal_read(p, n);
 +    size_t done = 0;
 +    uint32_t t = pva_esp_rx_tail;
 +    uint32_t h = pva_esp_rx_head;
@@ -327,7 +358,7 @@ index bb5438d..e969b5a 100644
  static inline uint8_t __not_in_flash_func(wifi_read_rom_byte)(const uint8_t *wifi_rom_base, uint16_t addr)
  {
      uint32_t rel = (uint32_t)(addr - 0x4000u);
-@@ -2380,6 +2478,571 @@ void __no_inline_not_in_flash_func(loadrom_sunrise_mapper_sd)(uint32_t offset, b
+@@ -2380,6 +2499,576 @@ void __no_inline_not_in_flash_func(loadrom_sunrise_mapper_sd)(uint32_t offset, b
      }
  }
  
@@ -625,6 +656,8 @@ index bb5438d..e969b5a 100644
 +    {
 +        if (pva_win) pva_win[PVA_R_WHERE] = PVA_W_CARD;
 +        sunrise_sd_poll();
++        if (pva_usb_allowed)
++            pva_usb_poll(to_ms_since_boot(get_absolute_time()));   // (the cable to the PC: its hello, the switch)
 +        if (!pva_core1_poll())
 +            sleep_us(50);
 +    }
@@ -655,6 +688,7 @@ index bb5438d..e969b5a 100644
 +    memset(pva_core1_stack, 0xA5, PVA_CORE1_STACK_SIZE);
 +    arena_start += PVA_CORE1_STACK_SIZE;
 +    pva_init(&rom_sram[arena_start], CACHE_SIZE - arena_start);
++    pva_esp_rx = sunrise_usb_spare_buffer(PVA_ESP_RX_SIZE);   // (no USB storage in this type either)
 +    pva_set_stack((const uint8_t *)pva_core1_stack, PVA_CORE1_STACK_SIZE);
 +
 +    static sunrise_ide_t ide;
@@ -837,6 +871,8 @@ index bb5438d..e969b5a 100644
 +    pva_init(&rom_sram[arena_start], CACHE_SIZE - arena_start);
 +    pva_set_stack((const uint8_t *)pva_core1_stack, PVA_CORE1_STACK_SIZE);
 +    pva_allow_card_writes(true);           // no Nextor: the engine may write RADIOFAV.M3U
++    pva_esp_rx = sunrise_usb_spare_buffer(PVA_ESP_RX_SIZE);
++    pva_usb_allowed = true;                // no USB storage here: the port may be a device (the cable to the PC)
 +
 +    // the card driver as in the Nextor modes (core 1 polls it); no IDE on the bus
 +    static sunrise_ide_t ide;
@@ -899,7 +935,7 @@ index bb5438d..e969b5a 100644
  void __no_inline_not_in_flash_func(loadrom_neo8)(uint32_t offset)
  {
      uint16_t bank_registers[6] = {0};
-@@ -4729,7 +5392,8 @@ int __no_inline_not_in_flash_func(main)()
+@@ -4729,7 +5418,8 @@ int __no_inline_not_in_flash_func(main)()
  
          if ((base_rom_type == 11u || base_rom_type == 16u
              || base_rom_type == 17u || base_rom_type == 18u
@@ -909,7 +945,7 @@ index bb5438d..e969b5a 100644
      {
          while (true)
          {
-@@ -4865,6 +5529,15 @@ int __no_inline_not_in_flash_func(main)()
+@@ -4865,6 +5555,15 @@ int __no_inline_not_in_flash_func(main)()
          case 20:
              loadrom_sunrise_megaram_usb(ROM_RECORD_SIZE, true);
              break;
@@ -4958,6 +4994,46 @@ index 0000000..33de8e6
 +    printf("\n%d failures\n", fails);
 +    return fails != 0;
 +}
+diff --git a/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.c b/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.c
+index 4276a34..eb2a9b4 100644
+--- a/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.c
++++ b/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.c
+@@ -42,6 +42,13 @@ static volatile uint32_t usb_block_size = 0;
+ // usb_read_buffer is 4096 bytes to accommodate devices with 4K native sectors.
+ // Each USB read fetches one native block; we extract the correct 512-byte slice.
+ CFG_TUH_MEM_SECTION TU_ATTR_ALIGNED(4) static uint8_t usb_read_buffer[4096];
++
++// the ROM types that never start the USB host (the PicoVerse Audio Engine's) may use
++// its read buffer for something else (the engine's ESP ring)
++uint8_t *sunrise_usb_spare_buffer(size_t size)
++{
++    return size <= sizeof usb_read_buffer ? usb_read_buffer : NULL;
++}
+ TU_ATTR_ALIGNED(4) uint8_t usb_write_buffer[512];
+ 
+ // Pending request flags (set by Core 0/IDE handler, cleared by Core 1)
+@@ -681,8 +688,7 @@ void sunrise_ide_set_device_info(uint32_t block_count, uint32_t block_size,
+ void __not_in_flash_func(sunrise_usb_task)(void)
+ {
+     // Initialize TinyUSB host stack
+-    tusb_init();
+-    tuh_init(0);
++    tuh_init(0);                // (the host on port 0; tusb_config.h has the device role too, for PicoAmp)
+ 
+     while (true)
+     {
+diff --git a/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.h b/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.h
+index e5daef6..e0bf971 100644
+--- a/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.h
++++ b/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_ide.h
+@@ -148,6 +148,7 @@ void __not_in_flash_func(sunrise_usb_task)(void);
+ 
+ // Set the pointer to the shared IDE context for the USB task (call before launching core 1).
+ void sunrise_usb_set_ide_ctx(sunrise_ide_t *ide);
++uint8_t *sunrise_usb_spare_buffer(size_t size);    // the USB read buffer, where the USB host never runs
+ 
+ // Populate IDENTIFY DEVICE fields for non-USB backends (e.g. SD card).
+ // Sets the block count, block size, and SCSI-style vendor/product/revision
 diff --git a/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_sd.c b/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_sd.c
 index 3614cbb..f6e5b75 100644
 --- a/2350/software/loadrom.pio/pico/loadrom/storage/sunrise_sd.c
@@ -5223,6 +5299,32 @@ index db96c12..2ae7fac 100644
 +void __not_in_flash_func(sunrise_sd_poll)(void);
 +
  #endif // SUNRISE_SD_H
+diff --git a/2350/software/loadrom.pio/pico/loadrom/tusb_config.h b/2350/software/loadrom.pio/pico/loadrom/tusb_config.h
+index 7f18493..3784f11 100644
+--- a/2350/software/loadrom.pio/pico/loadrom/tusb_config.h
++++ b/2350/software/loadrom.pio/pico/loadrom/tusb_config.h
+@@ -22,7 +22,20 @@
+   #error CFG_TUSB_MCU must be defined
+ #endif
+ 
+-#define CFG_TUSB_RHPORT0_MODE       OPT_MODE_HOST
++// The port is a host (USB storage for Nextor) or, in PicoAmp's ROM type, a device (a
++// serial port to PicoAmp for Windows: the ESP over the cable); which one is chosen when
++// it starts (tuh_init / tusb_init with TUSB_ROLE_DEVICE), never both.
++#define CFG_TUH_ENABLED             1
++#define CFG_TUD_ENABLED             1
++#define CFG_TUD_ENDPOINT0_SIZE      64
++#define CFG_TUD_CDC                 1
++#define CFG_TUD_MSC                 0
++#define CFG_TUD_HID                 0
++#define CFG_TUD_MIDI                0
++#define CFG_TUD_VENDOR              0
++#define CFG_TUD_CDC_RX_BUFSIZE      128
++#define CFG_TUD_CDC_TX_BUFSIZE      64
++#define CFG_TUD_CDC_EP_BUFSIZE      64
+ 
+ #ifndef CFG_TUSB_OS
+ #define CFG_TUSB_OS                 OPT_OS_NONE
 diff --git a/2350/software/loadrom.pio/tool/src/loadrom.c b/2350/software/loadrom.pio/tool/src/loadrom.c
 index d920cf3..00c5f30 100644
 --- a/2350/software/loadrom.pio/tool/src/loadrom.c
