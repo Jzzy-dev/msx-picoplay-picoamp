@@ -103,6 +103,7 @@ PICOAMP shows "LOADING THE LIST...".
 | $ | The market monitor |
 | L | The lyrics page (the PC's screen mode, engine 0.18) |
 | I | The pictures page and slideshow (`PICOAMP.ROM`, engine 0.17) |
+| Y | PicoTube, with the firmware that holds both (`PICOAMP-PICOTUBE.UF2`, `PICOAMP.ROM`, engine 0.23): the music stops, the cartridge starts again as PicoTube and the MSX resets after about 2 seconds. PicoTube's A comes back; switching the MSX off and on starts PicoAmp again |
 | F | Add the chosen station (or the one that plays) to the favourites |
 | D or DEL | Remove the chosen station from the favourites (in Internet radio/Favourites) |
 | / or J | Search the station directory by name |

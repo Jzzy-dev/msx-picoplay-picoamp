@@ -2807,6 +2807,12 @@ static int execute(uint8_t code)
             pva_msx_chars = args[0] == 1;
             status_dirty = true;
             return PVA_OK;
+        case PVA_C_APP:
+            if (args[0] != 1) return PVA_E_ARGS;
+            if (!pva_app_switch(args[0], false)) return PVA_E_STATE;
+            stop_playback();
+            pva_app_switch(args[0], true);
+            return PVA_OK;
         case PVA_C_BALANCE:
             if (link_remote) { user_balance = args[0] > 100 ? 100 : args[0]; return PVA_OK; }
             balance = args[0] > 100 ? 100 : args[0];
@@ -2822,6 +2828,9 @@ static int execute(uint8_t code)
             return PVA_E_UNKNOWN;
     }
 }
+
+// (the firmware's own, when it holds PicoTube too)
+__attribute__((weak)) bool pva_app_switch(uint8_t to, bool go) { (void)to; (void)go; return false; }
 
 static void publish_status(void);
 

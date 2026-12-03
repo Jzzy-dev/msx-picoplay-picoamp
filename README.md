@@ -42,6 +42,12 @@ https://www.youtube.com/embed/hVLpiqQKfts?si=i2GK5ZjUDZk3-P4l
 |---|---|
 | <img width="2068" height="2262" alt="Picture1" src="https://github.com/user-attachments/assets/efd2d146-1bb1-4904-94c4-b3e852ee332e" /> | <img width="1195" height="1119" alt="PIcoAmpWinlyrics" src="https://github.com/user-attachments/assets/95dddcd8-2f98-4449-ae9b-a03dbd54854f" /> |
 
+**v1.10** (engine 0.23): PicoTube in the same firmware. `bin/picoamp-picotube_wifi.uf2` (with
+the ESP-01) and `bin/picoamp-picotube.uf2` hold PicoAmp and
+[PicoTube](https://github.com/Jzzy-dev/msx-picotube), the MSX2 video player: **Y** restarts
+the cartridge as PicoTube, PicoTube's **A** comes back. The screen goes dark for about 2
+seconds, then the MSX resets into the other one; switching off and on starts PicoAmp.
+
 **v1.9** (engine 0.22): the USB cable. With a USB cable from the PicoVerse to the PC,
 [PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp) is PicoAmp's network instead
 of the ESP-01: radio, covers, lyrics, news, markets, weather, Sonos, Network and the MSX
@@ -149,6 +155,8 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 
 | File | What |
 |------|------|
+| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.10, PicoTube 1.12), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
+| `picoamp-picotube.uf2` | the same without WiFi |
 | `picoamp_wifi.uf2` | **PicoAmp**: flash it and the MSX2 boots into PICOAMP. With the ESP-01 WiFi (internet radio) |
 | `picoamp.uf2` | the same without the ESP-01 (with a USB cable to PicoAmp for Windows: the PC's network) |
 | `picoplay_wifi.uf2` | **PicoPlay** firmware: Nextor (Sunrise IDE on the microSD), the 1 MB mapper, the engine and the WiFi, for SymbOS / MSX-DOS with `PICOPLAY.EXE`, `PICOAMP.COM`, `PVTEST.COM` |

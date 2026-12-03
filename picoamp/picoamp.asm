@@ -94,6 +94,7 @@ W_VIZ    equ #4C00
 
 C_PING   equ #01
 C_CHARSET equ #5A             ; (engine 0.20: the MSX's accented letters)
+C_APP   equ #5B               ; (engine 0.23: PicoTube in the same firmware)
 FONT_ALL equ 160               ; the characters drawn: 32 to 191 (the MSX's accents, Ã ã Õ õ)
     IFDEF ROMBUILD
 FONT_N   equ 96                ; copied: 32 to 127 (no room; the others from the machine's font: glyph_at)
@@ -649,6 +650,47 @@ cmd:    ld (code),a
         ld (result),a
         or a
         ret
+
+;------------------------------------------------------------------------------
+; Y: PicoTube, when the firmware holds it too (PICOAMP-PICOTUBE.UF2). The
+; engine stops the music and restarts the cartridge as PicoTube some 300 ms
+; after its answer; the MSX waits in RAM meanwhile (the picture off), about
+; 2 s at 3.58 MHz (the cartridge may hold /WAIT while it starts), then resets
+; through the BIOS (CALSLT 0000h: as well from MSX-DOS) and boots PicoTube.
+    IFDEF ROMBUILD
+app_tube:
+        ld a,C_APP
+        ld e,1
+        call cmd_u8
+        ret c
+        ld hl,txt_notube
+        jp nz,msg_err
+        ld hl,tube_wait
+        ld de,reply
+        ld bc,tube_wait_len
+        ldir
+        jp reply
+tube_wait:                      ; (copied to RAM: relative jumps only)
+        di
+        ld a,(RG1SAV)
+        and #BF
+        out (#99),a
+        ld a,#81
+        out (#99),a
+        ld d,5
+.o:     ld bc,0
+.i:     dec bc                  ; 26 T: 65536 x = 0.48 s
+        ld a,b
+        or c
+        jr nz,.i
+        dec d
+        jr nz,.o
+        ld iy,(EXPTBL-1)
+        ld ix,0
+        jp CALSLT
+tube_wait_len   equ $ - tube_wait
+txt_notube:     db "No PicoTube in this firmware",0
+    ENDIF
 
 cmd_u16:                        ; A = command, HL = argument
         ld (args),hl
@@ -4389,7 +4431,7 @@ srch_go:
         db #5E,"F          favourite+ D, DEL favourite-",0
         db #5E,"/ or J     search     ?      this page",0
     IFDEF ROMBUILD
-        db #5E,"C W T $ L  pages      Q      quit",0
+        db #5E,"C W T $ L  pages  Y video Q quit",0
     ELSE
         db #5E,"C W T $    pages      ESC Q  quit",0
     ENDIF
@@ -6790,6 +6832,8 @@ keys:
         ld c,PG_NEWS
         jp z,pg_enter
     IFDEF ROMBUILD
+        cp 'Y'                  ; PicoTube (the one firmware for both, engine 0.23)
+        jp z,app_tube
         cp 'I'
         ld c,PG_PICS
         jp z,pg_enter

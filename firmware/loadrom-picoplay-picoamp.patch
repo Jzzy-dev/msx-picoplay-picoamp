@@ -154,19 +154,67 @@ index 0000000..9c5c4dd
 +
 +#endif
 diff --git a/2350/software/loadrom.pio/pico/loadrom/loadrom.c b/2350/software/loadrom.pio/pico/loadrom/loadrom.c
-index bb5438d..4ce761e 100644
+index bb5438d..167489a 100644
 --- a/2350/software/loadrom.pio/pico/loadrom/loadrom.c
 +++ b/2350/software/loadrom.pio/pico/loadrom/loadrom.c
-@@ -39,6 +39,8 @@
+@@ -39,6 +39,56 @@
  #include "storage/sunrise_sd.h"
  #include "storage/flash_sd.h"
  #include "memory/c2_emu.h"
 +#include "seone/seone.h"
 +#include "pvaudio/pva.h"
++#include "hardware/watchdog.h"
++#include "hardware/structs/scb.h"
++#include "pico/runtime.h"
++
++// ---- PicoTube in the same firmware --------------------------------------
++// One .uf2 can hold PicoTube too, linked at 8 MB into the flash (APP_TUBE_BASE).
++// PicoAmp's PVA_C_APP leaves a mark in the watchdog's scratch registers (they
++// outlive a watchdog reset) and restarts the chip; the earliest start-up step
++// below finds the mark, takes it away and starts PicoTube's own reset code, as
++// the boot ROM would have. Power off and on: PicoAmp again; PicoTube goes back
++// by an ordinary watchdog restart. Without PicoTube in the flash nothing changes.
++#define APP_TUBE_BASE   0x10800000u
++#define APP_TUBE_SIZE   0x00800000u
++#define APP_MAGIC       0x50545542u     // "PTUB"
++
++static bool app_tube_ok(void)
++{
++    const volatile uint32_t *v = (const volatile uint32_t *)APP_TUBE_BASE;
++    uint32_t sp = v[0], pc = v[1] & ~1u;
++    return sp > 0x20000000u && sp <= 0x20082000u && pc > APP_TUBE_BASE && pc < APP_TUBE_BASE + APP_TUBE_SIZE;
++}
++
++static void app_boot_check(void)
++{
++    if (watchdog_hw->scratch[1] != APP_MAGIC || watchdog_hw->scratch[0] != ~APP_MAGIC) return;
++    watchdog_hw->scratch[1] = 0;
++    watchdog_hw->scratch[0] = 0;
++    if (!app_tube_ok()) return;
++    const volatile uint32_t *v = (const volatile uint32_t *)APP_TUBE_BASE;
++    uint32_t sp = v[0], pc = v[1];
++    scb_hw->vtor = APP_TUBE_BASE;
++    __asm volatile ("cpsid i\n"
++                    "msr msplim, %2\n"
++                    "msr msp, %0\n"
++                    "cpsie i\n"
++                    "bx %1\n" :: "r"(sp), "r"(pc), "r"(0u) : "memory");
++}
++PICO_RUNTIME_INIT_FUNC_HW(app_boot_check, "00000");
++
++bool pva_app_switch(uint8_t to, bool go)
++{
++    if (to != 1 || !app_tube_ok()) return false;
++    if (!go) return true;
++    watchdog_hw->scratch[1] = APP_MAGIC;
++    watchdog_hw->scratch[0] = ~APP_MAGIC;
++    watchdog_reboot(0, 0, 300);         // (the reply first; the MSX then waits in its RAM)
++    return true;
++}
  
  // -----------------------------------------------------------------------
  // PIO bus context
-@@ -140,14 +142,16 @@ static inline audio_mode_t resolve_audio_mode(uint8_t rom_type, uint8_t base_rom
+@@ -140,14 +190,16 @@ static inline audio_mode_t resolve_audio_mode(uint8_t rom_type, uint8_t base_rom
  
  static inline bool is_system_rom_type(uint8_t base_rom_type)
  {
@@ -185,7 +233,7 @@ index bb5438d..4ce761e 100644
  }
  
  static inline uint8_t decode_base_rom_type(uint8_t rom_type, const char *rom_name)
-@@ -189,6 +193,20 @@ static uint32_t wifi_uart_baud = WIFI_UART_DEFAULT_BAUD;
+@@ -189,6 +241,20 @@ static uint32_t wifi_uart_baud = WIFI_UART_DEFAULT_BAUD;
  static uint32_t wifi_tx_busy_deadline_us = 0u;
  static bool wifi_rx_underrun = false;
  
@@ -206,7 +254,7 @@ index bb5438d..4ce761e 100644
  static inline void __not_in_flash_func(wifi_reset_fifo)(void)
  {
      uint32_t irq_state = save_and_disable_interrupts();
-@@ -259,7 +277,7 @@ static inline void __not_in_flash_func(wifi_pio_tx_reset)(void)
+@@ -259,7 +325,7 @@ static inline void __not_in_flash_func(wifi_pio_tx_reset)(void)
  
  static inline void __not_in_flash_func(wifi_service_rx)(void)
  {
@@ -215,7 +263,7 @@ index bb5438d..4ce761e 100644
      {
          return;
      }
-@@ -278,6 +296,16 @@ static void __not_in_flash_func(wifi_uart_rx_irq)(void)
+@@ -278,6 +344,16 @@ static void __not_in_flash_func(wifi_uart_rx_irq)(void)
      while (uart_is_readable(WIFI_UART_INSTANCE))
      {
          uint8_t b = (uint8_t)uart_getc(WIFI_UART_INSTANCE);
@@ -232,7 +280,7 @@ index bb5438d..4ce761e 100644
          if (wifi_rx_count < WIFI_RX_FIFO_SIZE)
          {
              wifi_rx_fifo[wifi_rx_head] = b;
-@@ -332,6 +360,11 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
+@@ -332,6 +408,11 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
  {
      wifi_uart_init_once();
  
@@ -244,7 +292,7 @@ index bb5438d..4ce761e 100644
      if (cmd == 20u)
      {
          wifi_reset_fifo();
-@@ -343,6 +376,8 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
+@@ -343,6 +424,8 @@ static inline void __not_in_flash_func(wifi_handle_cmd_write)(uint8_t cmd)
  static inline uint8_t __not_in_flash_func(wifi_status_read)(void)
  {
      wifi_uart_init_once();
@@ -253,7 +301,7 @@ index bb5438d..4ce761e 100644
      wifi_service_rx();
  
      uint8_t status = WIFI_STATUS_QUICK_RX | WIFI_STATUS_FREE_BITS;
-@@ -372,6 +407,8 @@ static inline uint8_t __not_in_flash_func(wifi_status_read)(void)
+@@ -372,6 +455,8 @@ static inline uint8_t __not_in_flash_func(wifi_status_read)(void)
  static inline uint8_t __not_in_flash_func(wifi_data_read)(void)
  {
      wifi_uart_init_once();
@@ -262,7 +310,7 @@ index bb5438d..4ce761e 100644
  
      uint8_t data;
      wifi_service_rx();
-@@ -409,6 +446,8 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
+@@ -409,6 +494,8 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
      if (addr == WIFI_MEM_DATA_ADDR)
      {
          wifi_uart_init_once();
@@ -271,7 +319,7 @@ index bb5438d..4ce761e 100644
          uart_putc_raw(WIFI_UART_INSTANCE, (char)data);
          wifi_tx_busy_deadline_us = time_us_32() + wifi_uart_frame_time_us();
          return true;
-@@ -417,6 +456,86 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
+@@ -417,6 +504,86 @@ static inline bool __not_in_flash_func(wifi_handle_mem_write)(uint16_t addr, uin
      return false;
  }
  
@@ -358,7 +406,7 @@ index bb5438d..4ce761e 100644
  static inline uint8_t __not_in_flash_func(wifi_read_rom_byte)(const uint8_t *wifi_rom_base, uint16_t addr)
  {
      uint32_t rel = (uint32_t)(addr - 0x4000u);
-@@ -2380,6 +2499,576 @@ void __no_inline_not_in_flash_func(loadrom_sunrise_mapper_sd)(uint32_t offset, b
+@@ -2380,6 +2547,576 @@ void __no_inline_not_in_flash_func(loadrom_sunrise_mapper_sd)(uint32_t offset, b
      }
  }
  
@@ -935,7 +983,7 @@ index bb5438d..4ce761e 100644
  void __no_inline_not_in_flash_func(loadrom_neo8)(uint32_t offset)
  {
      uint16_t bank_registers[6] = {0};
-@@ -4729,7 +5418,8 @@ int __no_inline_not_in_flash_func(main)()
+@@ -4729,7 +5466,8 @@ int __no_inline_not_in_flash_func(main)()
  
          if ((base_rom_type == 11u || base_rom_type == 16u
              || base_rom_type == 17u || base_rom_type == 18u
@@ -945,7 +993,7 @@ index bb5438d..4ce761e 100644
      {
          while (true)
          {
-@@ -4865,6 +5555,15 @@ int __no_inline_not_in_flash_func(main)()
+@@ -4865,6 +5603,15 @@ int __no_inline_not_in_flash_func(main)()
          case 20:
              loadrom_sunrise_megaram_usb(ROM_RECORD_SIZE, true);
              break;
