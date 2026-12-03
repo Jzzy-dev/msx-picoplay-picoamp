@@ -40,7 +40,7 @@
 
 #define PVA_API_VERSION     1
 #define PVA_FW_MAJOR        0
-#define PVA_FW_MINOR        22      // 0.22: the USB cable (PicoAmp for Windows as the ESP, the PC's network, its https too); 0.21: Network (PicoAmp for Windows' music and DLNA media servers as folders, their songs with a length and seeking); 0.20: PVA_C_CHARSET (accented letters for the MSX's font); 0.19: Sonos rooms (Internet radio/Sonos: a room as the MSX link's screen and remote); 0.18: the MSX link
+#define PVA_FW_MINOR        23      // 0.23: PVA_C_APP (PicoTube in the same firmware); 0.22: the USB cable (PicoAmp for Windows as the ESP, the PC's network, its https too); 0.21: Network (PicoAmp for Windows' music and DLNA media servers as folders, their songs with a length and seeking); 0.20: PVA_C_CHARSET (accented letters for the MSX's font); 0.19: Sonos rooms (Internet radio/Sonos: a room as the MSX link's screen and remote); 0.18: the MSX link
 
 #define PVA_WIN_BASE        0x4000u
 #define PVA_WIN_SIZE        0x1000u
@@ -208,6 +208,10 @@
                                     // character set: é ü ñ Ä Ö ... as the MSX's codes 128-191 (CP437's up to 175,
                                     // then Ã ã Õ õ at 176, 177, 180, 181), in the status, the lists and every
                                     // text reply; the rest still plain letters (engine 0.20)
+#define PVA_C_APP           0x5B    // args: u8 1 = PicoTube. The firmware holds PicoTube too (one .uf2 for both):
+                                    // the music stops, and some 300 ms after the reply the cartridge starts again as
+                                    // PicoTube. The MSX goes to RAM at once and waits about 2 s, then resets (jp 0).
+                                    // PVA_E_STATE: no PicoTube in this firmware (engine 0.23)
 #define PVA_C_LYRICS        0x59    // args: u16 first row, u8 rows (20 at most; 0: only the head). The words of what the PC
                                     // plays (the MSX link's screen, engine 0.18; the PC wraps them to 40 characters):
                                     // reply: u8 PVA_LY_xxx, u8 gen (+1 when they change), u16 rows, u16 the row of now
