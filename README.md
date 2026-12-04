@@ -155,7 +155,7 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 
 | File | What |
 |------|------|
-| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.10, PicoTube 1.12), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
+| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.10, PicoTube 1.13), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
 | `picoamp-picotube.uf2` | the same without WiFi |
 | `picoamp_wifi.uf2` | **PicoAmp**: flash it and the MSX2 boots into PICOAMP. With the ESP-01 WiFi (internet radio) |
 | `picoamp.uf2` | the same without the ESP-01 (with a USB cable to PicoAmp for Windows: the PC's network) |
