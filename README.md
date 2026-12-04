@@ -42,6 +42,11 @@ https://www.youtube.com/embed/hVLpiqQKfts?si=i2GK5ZjUDZk3-P4l
 |---|---|
 | <img width="2068" height="2262" alt="Picture1" src="https://github.com/user-attachments/assets/efd2d146-1bb1-4904-94c4-b3e852ee332e" /> | <img width="1195" height="1119" alt="PIcoAmpWinlyrics" src="https://github.com/user-attachments/assets/95dddcd8-2f98-4449-ae9b-a03dbd54854f" /> |
 
+**v1.13** (engine 0.23): in step with PicoTube 1.13. The firmware that holds both
+(`bin/picoamp-picotube*.uf2`) now has PicoTube 1.13: YouTube previews, the history,
+favourites, covers, the queue and playlists. PicoAmp's own side is as in v1.10; from now on
+PicoAmp and PicoTube share their version numbers.
+
 **v1.10** (engine 0.23): PicoTube in the same firmware. `bin/picoamp-picotube_wifi.uf2` (with
 the ESP-01) and `bin/picoamp-picotube.uf2` hold PicoAmp and
 [PicoTube](https://github.com/Jzzy-dev/msx-picotube), the MSX2 video player: **Y** restarts
@@ -155,7 +160,7 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 
 | File | What |
 |------|------|
-| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.10, PicoTube 1.13), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
+| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.13, PicoTube 1.13), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
 | `picoamp-picotube.uf2` | the same without WiFi |
 | `picoamp_wifi.uf2` | **PicoAmp**: flash it and the MSX2 boots into PICOAMP. With the ESP-01 WiFi (internet radio) |
 | `picoamp.uf2` | the same without the ESP-01 (with a USB cable to PicoAmp for Windows: the PC's network) |
