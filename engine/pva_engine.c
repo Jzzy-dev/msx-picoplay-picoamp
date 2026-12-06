@@ -463,7 +463,7 @@ static int radio_fetch(uint8_t level, uint8_t parent, const char *title, const c
     char path[300];
     uint8_t k = level == V_COUNTRIES ? PVA_DIRQ_COUNTRIES : PVA_DIRQ_STATIONS;
     if (k == PVA_DIRQ_COUNTRIES) snprintf(path, sizeof path, "/json/countries?hidebroken=true&order=name");
-    else snprintf(path, sizeof path, "/json/stations/search?%s&codec=MP3&hidebroken=true&limit=60", query);
+    else snprintf(path, sizeof path, "/json/stations/search?%s&hidebroken=true&limit=60", query);
     int r = pva_dir_start(k, path);
     if (k == PVA_DIRQ_STATIONS) { snprintf(st_query, sizeof st_query, "%s", query); st_offset = 0; }
     if (r != PVA_OK) { dstate = PVA_DIRS_FAILED; derr = PVA_NERR_NOWIFI; status_dirty = true; return r; }
@@ -482,7 +482,7 @@ static int radio_more(void)
 {
     char path[300];
     uint16_t off = (uint16_t)(st_offset + PAGE_STATIONS);
-    snprintf(path, sizeof path, "/json/stations/search?%s&codec=MP3&hidebroken=true&limit=%u&offset=%u",
+    snprintf(path, sizeof path, "/json/stations/search?%s&hidebroken=true&limit=%u&offset=%u",
              st_query, (unsigned)PAGE_STATIONS, (unsigned)off);
     int r = pva_dir_more(path);
     if (r != PVA_OK) return r;

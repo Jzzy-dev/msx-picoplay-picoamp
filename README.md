@@ -42,6 +42,15 @@ https://www.youtube.com/embed/hVLpiqQKfts?si=i2GK5ZjUDZk3-P4l
 |---|---|
 | <img width="2068" height="2262" alt="Picture1" src="https://github.com/user-attachments/assets/efd2d146-1bb1-4904-94c4-b3e852ee332e" /> | <img width="1195" height="1119" alt="PIcoAmpWinlyrics" src="https://github.com/user-attachments/assets/95dddcd8-2f98-4449-ae9b-a03dbd54854f" /> |
 
+**v1.14** (engine 0.24): **AAC.** `.AAC` (ADTS) and `.M4A` files on the card play as songs,
+with their tags, length, seeking and an M4A's cover; AAC and AAC+ internet radio stations
+play, and the station directory now lists them too (before: MP3 only). AAC+ (HE-AAC) plays its
+base layer, at half the sample rate (no SBR). M4A from a music server is not supported yet; ADTS
+AAC is. PicoPlay (SymbOS) gets the same through the engine. The decoder is the Helix AAC
+decoder (`engine/helixaac`, RealNetworks RPSL/RCSL). And PicoTube 1.14 in
+`bin/picoamp-picotube*.uf2`: the bigger pictures, AAC sound, pages and sorting in PicoAmp for
+Windows' folders, and E to make a YouTube video again.
+
 **v1.13** (engine 0.23): in step with PicoTube 1.13. The firmware that holds both
 (`bin/picoamp-picotube*.uf2`) now has PicoTube 1.13: YouTube previews, the history,
 favourites, covers, the queue and playlists. PicoAmp's own side is as in v1.10; from now on
@@ -160,7 +169,7 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 
 | File | What |
 |------|------|
-| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.13, PicoTube 1.13), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
+| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.14, PicoTube 1.14), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
 | `picoamp-picotube.uf2` | the same without WiFi |
 | `picoamp_wifi.uf2` | **PicoAmp**: flash it and the MSX2 boots into PICOAMP. With the ESP-01 WiFi (internet radio) |
 | `picoamp.uf2` | the same without the ESP-01 (with a USB cable to PicoAmp for Windows: the PC's network) |
@@ -246,7 +255,8 @@ loadrom -pa -w -o picoamp_wifi.uf2
 ## Credits and licence
 
 By **JZZY & Claude**, 2026, on the MSX PicoVerse by **Cristiano Goncalves (The Retro Hacker)**.
-The engine uses the Helix MP3 decoder (picomp3lib) and FatFs. Weather and
+The engine uses the Helix MP3 decoder (picomp3lib), the Helix AAC decoder (RealNetworks,
+RPSL; `engine/helixaac`) and FatFs. Weather and
 places: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0); the place of the
 internet connection: [ip-api.com](https://ip-api.com/). Both are free for
 non-commercial use. The news comes from the feeds' own publishers; PICOAMP
