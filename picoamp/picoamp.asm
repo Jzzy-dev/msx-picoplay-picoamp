@@ -335,6 +335,9 @@ start:
         ld hl,argbuf
         call open_path
         call draw_info
+    IFDEF DIAG
+        call diag_init
+    ENDIF
 mainloop:
         ei
         halt
@@ -362,11 +365,17 @@ mainloop:
         call keys
         call split_update
     IFDEF ROMBUILD
+      IFNDEF DIAG
         call saver_tick
+      ENDIF
+    ENDIF
+    IFDEF DIAG
+        call diag_tick
     ENDIF
         jr mainloop
 
     IFDEF ROMBUILD
+    IFNDEF DIAG
 ; the screensaver (the pictures page's slideshow) after [pictures] saver minutes without a
 ; key; counted in steps of 256 interrupts (4.3 s at 60 Hz, 5.1 s at 50 Hz: 13 a minute)
 saver_tick:
@@ -402,6 +411,7 @@ saver_tick:
         ld (pic_saver),a
         ld c,PG_PICS
         jp pg_enter
+    ENDIF
     ENDIF
 
 ; the status changed: what shows it now
@@ -619,6 +629,9 @@ cmd:    ld (code),a
         or a
         sbc hl,de
         jr c,.wait
+    IFDEF DIAG
+        call diag_timeout
+    ENDIF
         scf
         ret
 .done:  ld hl,W_RLEN
@@ -3030,7 +3043,11 @@ draw_state:
         ld hl,(st+ST_PLCNT)
         call fmt_u16
 .put:   ld hl,linebuf
-.p2:    ld de,#000B
+.p2:
+    IFDEF DIAG
+        ret                     ; (row 0: the diagnostic line)
+    ENDIF
+        ld de,#000B
         ld b,19                 ; (up to the help box)
         ld c,A_TITLE
         jp put_str
@@ -4779,6 +4796,20 @@ split_kill:
 ; SPLIT_BOT). At the frame's interrupt a switch that did not come (a line
 ; missed) starts again.
 cov_isr_src:
+    IFDEF DIAG
+        ld hl,(dg_ints)
+        inc hl
+        ld (dg_ints),hl
+        ld hl,0                 ; the lowest stack seen
+        add hl,sp
+        ld de,(dg_spmin)
+        or a
+        sbc hl,de
+        jr nc,.spok
+        add hl,de
+        ld (dg_spmin),hl
+.spok:
+    ENDIF
         ld a,1                  ; S#1: the line interrupt's flag (reading clears it)
         out (VDP_C),a
         ld a,#8F
@@ -4786,6 +4817,11 @@ cov_isr_src:
         in a,(VDP_C)
         rrca
         jr nc,.nf
+    IFDEF DIAG
+        ld hl,(dg_lines)
+        inc hl
+        ld (dg_lines),hl
+    ENDIF
         ld hl,sp_phase
         ld a,(hl)
         inc (hl)
@@ -5505,6 +5541,12 @@ fs_cover_none:
 
     ENDIF
 
+    IFDEF DIAG
+plasma_draw:                    ; (the DIAG build: no room for the plasma)
+        ret
+plasma_colours:
+        ret
+    ELSE
 ; the plasma: four sines over the 32 x 176 cell lines, 12 colours of the
 ; palette with dithered steps between them
 plasma_draw:
@@ -5807,6 +5849,7 @@ plasma_colours:
         cp 12
         jr c,.c
         ret
+    ENDIF
 .sc:    push hl                 ; A (0..7) at the brightness
         push de
         ld e,a
@@ -7600,6 +7643,9 @@ fav_fh:         db 0
 fav_n:          dw 0
 fav_s:          dw 0
 fav_e:          dw 0
+    IFDEF DIAG
+        include "diag.asm"
+    ENDIF
 progend:
     IFDEF ROMBUILD
         ENT

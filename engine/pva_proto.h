@@ -40,7 +40,7 @@
 
 #define PVA_API_VERSION     1
 #define PVA_FW_MAJOR        0
-#define PVA_FW_MINOR        24      // 0.24: AAC (.AAC, .M4A, AAC and AAC+ radio); 0.23: PVA_C_APP (PicoTube in the same firmware); 0.22: the USB cable (PicoAmp for Windows as the ESP, the PC's network, its https too); 0.21: Network (PicoAmp for Windows' music and DLNA media servers as folders, their songs with a length and seeking); 0.20: PVA_C_CHARSET (accented letters for the MSX's font); 0.19: Sonos rooms (Internet radio/Sonos: a room as the MSX link's screen and remote); 0.18: the MSX link
+#define PVA_FW_MINOR        25      // 0.25: no halt when a folder on the card grows (big clusters; the turbo R report); 0.24: AAC (.AAC, .M4A, AAC and AAC+ radio); 0.23: PVA_C_APP (PicoTube in the same firmware); 0.22: the USB cable (PicoAmp for Windows as the ESP, the PC's network, its https too); 0.21: Network (PicoAmp for Windows' music and DLNA media servers as folders, their songs with a length and seeking); 0.20: PVA_C_CHARSET (accented letters for the MSX's font); 0.19: Sonos rooms (Internet radio/Sonos: a room as the MSX link's screen and remote); 0.18: the MSX link
 
 #define PVA_WIN_BASE        0x4000u
 #define PVA_WIN_SIZE        0x1000u

@@ -42,6 +42,16 @@ https://www.youtube.com/embed/hVLpiqQKfts?si=i2GK5ZjUDZk3-P4l
 |---|---|
 | <img width="2068" height="2262" alt="Picture1" src="https://github.com/user-attachments/assets/efd2d146-1bb1-4904-94c4-b3e852ee332e" /> | <img width="1195" height="1119" alt="PIcoAmpWinlyrics" src="https://github.com/user-attachments/assets/95dddcd8-2f98-4449-ae9b-a03dbd54854f" /> |
 
+**v1.15** (engine 0.25): **bug fix: the freeze on cards with big clusters.** When a folder on
+the card had to grow (a new cluster for its entries), FatFs asked for up to 32 KB to clear
+that cluster; the engine passed the request to the heap instead of refusing it, and the
+heap's failure halted the engine ("Out of memory"): the music stopped and PicoAmp crawled,
+at every new song or radio stream. Cards with small clusters got away with it, cards with
+big clusters (large cards) never did. Found on TTW's MSX turbo R (FS-A1GT), but not turbo R
+specific. FatFs now clears such a cluster sector by sector. Also: a diagnostic build of the
+ROM (`-DDIAG`, see Building) with a status line, and a panic note that names its callers
+(`PVA_PANIC_TRACE`). Thanks to TTW for the testing and the videos.
+
 **v1.14** (engine 0.24): **AAC.** `.AAC` (ADTS) and `.M4A` files on the card play as songs,
 with their tags, length, seeking and an M4A's cover; AAC and AAC+ internet radio stations
 play, and the station directory now lists them too (before: MP3 only). AAC+ (HE-AAC) plays its
@@ -169,7 +179,7 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 
 | File | What |
 |------|------|
-| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.14, PicoTube 1.14), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
+| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.15, PicoTube 1.14), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
 | `picoamp-picotube.uf2` | the same without WiFi |
 | `picoamp_wifi.uf2` | **PicoAmp**: flash it and the MSX2 boots into PICOAMP. With the ESP-01 WiFi (internet radio) |
 | `picoamp.uf2` | the same without the ESP-01 (with a USB cable to PicoAmp for Windows: the PC's network) |
@@ -181,6 +191,11 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 | `RADIO.M3U` | a few internet radio stations to start with |
 | `loadrom.exe` | Cristiano's LoadROM tool (Windows) with the two extra modes: `-pa` PicoAmp, `-p1` PicoPlay (add `-w` for WiFi). It builds the v1.5 firmware; the `.uf2` files here are v1.6 (see Building to make the tool yourself) |
 | `SHA256SUMS` | checksums |
+
+The PicoVerse needs a **primary slot** of its own (a cartridge slot of the MSX, not a slot of a
+slot expander): these firmwares make the cartridge an expanded slot itself (PicoAmp: the ROM in
+sub-slot 0, the engine in sub-slot 3; PicoPlay: Nextor, the mapper and the engine), with its
+own sub-slot register at FFFFh, and an expander's sub-slot cannot be expanded once more.
 
 Flash a `.uf2` as any PicoVerse firmware: hold BOOTSEL, plug in USB, and copy the file to the
 RP2350 drive. Put your music anywhere on the card's first (FAT16) partition. For internet radio
@@ -242,6 +257,13 @@ loadrom -pa -w -o picoamp_wifi.uf2
 * The v1.7 `.uf2` files were made with the Pico SDK 2.3.1 and GCC 15.2 (xPack), as the
   firmware's README says; the v1.9 ones with the SDK 2.3.1 and GCC 14.2.1 (4 KB of heap);
   `firmware/check-heap.sh build` wants 3 KB of heap at least.
+* Diagnostics: `sjasmplus -DROMBUILD -DDIAG` builds a PICOAMP.ROM whose top line shows the
+  engine's heartbeat, its last command and state, timeouts, stray interrupts, the main loop's
+  pace and the stack (`picoamp/diag.asm` explains it), and on an engine fault its note, page
+  by page. Built with `PVA_PANIC_TRACE` defined (in `pvaudio/pva_hal_pico.c` of the tree; the
+  SDK's own flags must stay), the engine's panic note also holds the heap in use and the code
+  addresses on its stack: look them up with `arm-none-eabi-addr2line -e build/loadrom.elf`.
+  The v1.15 `.uf2` files: the SDK 2.3.1 and Arm GNU Toolchain 14.2.rel1.
 * USB cable test: `make -C .../pvaudio/tests usb_e2e` (see its Makefile): the engine's link
   over a pty to PicoAmp for Windows' test build.
 * Libraries: [no-OS-FatFS-SD-SDIO-SPI-RPi-Pico](https://github.com/carlk3/no-OS-FatFS-SD-SDIO-SPI-RPi-Pico)
