@@ -451,6 +451,7 @@ static int run(unsigned long max_cyc)
                 else if (a == 0x0005) cpu.a = 0x30;
                 else if (a >= 0x3000 && a < 0x3800) cpu.a = font[a - 0x3000];
                 else if (a == 0x002B) cpu.a = 0x00;          // 60 Hz
+                else if (a == 0x002D) cpu.a = 2;             // MSX2+ (not a turbo R: no GETCPU)
                 else cpu.a = 0xFF;
                 cpu.iff1 = cpu.iff2 = false;
                 ret();

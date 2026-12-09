@@ -185,16 +185,19 @@ void  __real_ff_memfree(void *p);
 
 void *__wrap_ff_memalloc(unsigned msize)
 {
-    if (ff_pool && msize <= FF_SLOT_SIZE)
+    if (ff_pool)
     {
+        // a bigger one (dir_clear() asks for up to 32 KB to zero a new directory
+        // cluster): NULL, never the heap, whose failure halts the core (the SDK's
+        // malloc panics, "Out of memory"); FatFs then clears it sector by sector.
+        // Cards with big clusters hit this whenever a directory grows.
+        if (msize > FF_SLOT_SIZE) return NULL;
         uint32_t save = save_and_disable_interrupts();
         void *p = NULL;
         for (unsigned i = 0; i < FF_SLOTS && !p; i++)
             if (!ff_used[i]) { ff_used[i] = true; p = ff_pool + i * FF_SLOT_SIZE; }
         restore_interrupts(save);
-        // none free, or a bigger one (a cluster to clear): NULL, never the heap, whose
-        // failure would halt the core; FatFs then asks for less or goes without
-        return p;
+        return p;               // (none free: NULL, FatFs goes without)
     }
     return __real_ff_memalloc(msize);
 }
@@ -264,6 +267,46 @@ void pva_hal_install_fault_handler(void)
     restore_interrupts(save);
 }
 
+#ifdef PVA_PANIC_TRACE
+// (PVA_PANIC_TRACE builds) The note's text: the message's first 11 letters, how much of
+// the lent heap is taken ("h" and 4 hex digits), then the first 5 code addresses found
+// on the stack above the panic, the callers that led to it (the first ones are panic()
+// and pico_malloc themselves): look them up in loadrom.elf.map.
+static void hex_put(char **o, uint32_t v, int n)
+{
+    while (n--) *(*o)++ = "0123456789ABCDEF"[(v >> (4 * n)) & 15];
+}
+
+static bool is_code(uint32_t v)
+{
+    return (v & 1) && ((v >= 0x10000000u && v < 0x10400000u) || (v >= 0x20000000u && v < 0x20082000u));
+}
+
+void __attribute__((used)) pva_panic(const char *fmt)
+{
+    uint32_t lr;
+    __asm volatile("mov %0, lr" : "=r"(lr));
+    char t[64], *o = t;
+    for (int i = 0; i < 11 && fmt && fmt[i]; i++) *o++ = fmt[i];
+    *o++ = ' ';
+    *o++ = 'h';
+    hex_put(&o, hx_base ? (uint32_t)(hx_cur - hx_base) : 0xFFFFu, 4);
+    uint32_t *sp;
+    __asm volatile("mov %0, sp" : "=r"(sp));
+    int found = 0;
+    for (int i = 0; i < 512 && found < 5 && (uint32_t)(sp + i) < 0x20082000u; i++)
+    {
+        uint32_t v = sp[i];
+        if (!is_code(v)) continue;
+        *o++ = ' ';
+        hex_put(&o, v & ~1u, 8);
+        found++;
+    }
+    *o = 0;
+    pva_fault_note(2, lr, t);
+    for (;;) __asm volatile("wfe");
+}
+#else
 void __attribute__((used)) pva_panic(const char *fmt)
 {
     uint32_t lr;
@@ -271,6 +314,7 @@ void __attribute__((used)) pva_panic(const char *fmt)
     pva_fault_note(2, lr, fmt);
     for (;;) __asm volatile("wfe");
 }
+#endif
 
 uint32_t pva_hal_millis(void)
 {
