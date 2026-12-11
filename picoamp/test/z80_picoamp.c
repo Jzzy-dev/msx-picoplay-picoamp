@@ -8,6 +8,11 @@
 //   keys: one character per half second; '{' up '}' down '<' left '>' right,
 //   '^' Enter, '_' Backspace, '~' Esc, '.' nothing, others as they are
 //
+// The keyboard matrix (SNSMAT, the ROM) and joystick port A (PSG register 14), optional:
+// PICOAMP_MATRIX="t:row,value;..." from t seconds on that row reads value (FFh: no key);
+// PICOAMP_JOY="t:value;..." from t seconds on port A reads value (bits: 0 up, 1 down,
+// 2 left, 3 right, 4 A, 5 B; 0 pressed). Port B reads 3Fh.
+//
 // A mouse in port 1 (optional): PICOAMP_MOUSE="t:x,y,b;t:x,y,b;..." - from t
 // seconds on the pointer goes to (x, y) (screen pixels, it starts at 128, 96)
 // with buttons b held (1 left, 2 right, 3 both). The harness answers GTPAD
@@ -178,9 +183,85 @@ static int      pal_ln = -1;
 static int      li_prev = -999;         // the line at the last look
 static uint16_t li_pc;                  // where the program was when the line came (PICOAMP_LATE: shown when late)
 static int beam_line(void);
+// the keyboard matrix and the joystick, from their scripts
+static struct { double t; int row; uint8_t v; } mx_ev[64];
+static int mx_n;
+static uint8_t matrix[11] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+static uint8_t psg_reg, psg_r15 = 0x0F, joy_a = 0x3F;
+static void matrix_script(const char *s, int joy)
+{
+    while (s && *s && mx_n < 64)
+    {
+        double t = strtod(s, (char **)&s);
+        if (*s == ':') s++;
+        int row = joy ? -1 : (int)strtol(s, (char **)&s, 0);
+        if (!joy && *s == ',') s++;
+        uint8_t v = (uint8_t)strtol(s, (char **)&s, 0);
+        mx_ev[mx_n].t = t; mx_ev[mx_n].row = row; mx_ev[mx_n].v = v; mx_n++;
+        while (*s == ';' || *s == ' ') s++;
+    }
+}
+static void matrix_now(void)
+{
+    double now = cpu.cyc / 3579545.0;
+    for (int i = 0; i < mx_n; i++)
+        if (mx_ev[i].t <= now)
+        {
+            if (mx_ev[i].row < 0) joy_a = mx_ev[i].v & 0x3F;
+            else if (mx_ev[i].row < 11) matrix[mx_ev[i].row] = mx_ev[i].v;
+        }
+}
+
+// an MSX mouse in port A (PICOAMP_MSXMOUSE="t:dx,dy;..." from t seconds on each read gives dx, dy, the
+// MSX's way: left and up positive): pin 8 (register 15 bit 4) changes step it through X high, X low, Y high,
+// Y low; 1.5 ms without a change starts it again, and its first change takes the movement
+static int ms_n, ms_on;
+static struct { double t; int dx, dy; } ms_ev[64];
+static int ms_count, ms_dx, ms_dy;
+static uint64_t ms_last;
+static void msxmouse_parse(const char *s)
+{
+    while (s && *s && ms_n < 64)
+    {
+        double t; int dx, dy, k = 0;
+        if (sscanf(s, "%lf:%d,%d%n", &t, &dx, &dy, &k) != 3) break;
+        s += k;
+        ms_ev[ms_n].t = t; ms_ev[ms_n].dx = dx; ms_ev[ms_n].dy = dy; ms_n++;
+        while (*s == ';' || *s == ' ') s++;
+    }
+    ms_on = ms_n > 0;
+}
+static void msxmouse_edge(void)
+{
+    if (cpu.cyc - ms_last > 3579545 * 15 / 10000) ms_count = 0; else ms_count = (ms_count + 1) & 3;
+    ms_last = cpu.cyc;
+    if (!ms_count)
+    {
+        double now = cpu.cyc / 3579545.0;
+        ms_dx = ms_dy = 0;
+        for (int i = 0; i < ms_n; i++) if (ms_ev[i].t <= now) { ms_dx = ms_ev[i].dx; ms_dy = ms_ev[i].dy; }
+    }
+}
+static uint8_t msxmouse_nib(void)
+{
+    int v = ms_count == 0 ? ms_dx >> 4 : ms_count == 1 ? ms_dx : ms_count == 2 ? ms_dy >> 4 : ms_dy;
+    return (uint8_t)(v & 15);
+}
+
 static uint8_t pin(z80 *z, uint8_t p)
 {
     (void)z;
+    if (p == 0xA2)
+    {
+        if (psg_reg == 15) return psg_r15;
+        if (psg_reg == 14)
+        {
+            matrix_now();
+            if (ms_on && !(psg_r15 & 0x40)) return (uint8_t)(0x40 | (joy_a & 0x30) | msxmouse_nib());
+            return (uint8_t)(0x40 | ((psg_r15 & 0x40) ? 0x3F : joy_a));
+        }
+        return 0xFF;
+    }
     if (p == 0x99)
     {
         vlatch = false;
@@ -193,6 +274,8 @@ static uint8_t pin(z80 *z, uint8_t p)
 static void pout(z80 *z, uint8_t p, uint8_t v)
 {
     (void)z;
+    if (p == 0xA0) { psg_reg = v & 15; return; }
+    if (p == 0xA1) { if (psg_reg == 15) { if (ms_on && ((psg_r15 ^ v) & 0x10)) msxmouse_edge(); psg_r15 = v; } return; }
     if (p == 0xB4) { rtc_reg = v & 15; return; }
     if (p == 0xB5) { if (rtc_reg == 13) rtc_mode = v & 15; return; }
     if (p == 0x98)
@@ -424,6 +507,22 @@ static int run(unsigned long max_cyc)
                 ret();
                 cpu.cyc += 300;
                 continue;
+            case 0x006C: case 0x00CC: case 0x0062: case 0x0156:  // INITXT ERAFNK CHGCLR KILBUF (LINK.ROM): nothing here
+                if (!rom_mode) break;
+                ret();
+                continue;
+            case 0x00C6:                // POSIT (LINK.ROM): a new line in the output
+                if (!rom_mode) break;
+                printf("\n[%2d] ", cpu.l);
+                ret();
+                continue;
+            case 0x0141:                // SNSMAT (the ROM): A = row -> A = its keys (0: pressed)
+                if (!rom_mode) break;
+                matrix_now();
+                cpu.a = cpu.a < 11 ? matrix[cpu.a] : 0xFF;
+                ret();
+                cpu.cyc += 150;
+                continue;
             case 0x009C:                // CHSNS (the ROM): ZF=1 no key
                 if (!rom_mode) break;
                 if (!pending_key) pending_key = take_key();
@@ -561,6 +660,9 @@ int main(int argc, char **argv)
     const char *a = argv[3];
     keys = argv[4];
     mouse_script(getenv("PICOAMP_MOUSE"));
+    matrix_script(getenv("PICOAMP_MATRIX"), 0);
+    matrix_script(getenv("PICOAMP_JOY"), 1);
+    msxmouse_parse(getenv("PICOAMP_MSXMOUSE"));
     prof_on = getenv("PICOAMP_PROF") != NULL;
     { const char *c = getenv("PICOAMP_COUNT"); int n;
       while (c && *c && cnt_k < 16 && sscanf(c, "%hx%n", &cnt_addr[cnt_k], &n) == 1) { cnt_k++; c += n; if (*c == ',') c++; } }

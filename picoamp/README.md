@@ -103,6 +103,7 @@ PICOAMP shows "LOADING THE LIST...".
 | $ | The market monitor |
 | L | The lyrics page (the PC's screen mode, engine 0.18) |
 | I | The pictures page and slideshow (`PICOAMP.ROM`, engine 0.17) |
+| K | The game link (`PICOAMP.ROM`, engine 0.26, the USB cable): a game runs on the PC in PicoAmp for Windows (the blueMSX core), this MSX is its keyboard and joysticks (see Game link) |
 | Y | PicoTube, with the firmware that holds both (`PICOAMP-PICOTUBE.UF2`, `PICOAMP.ROM`, engine 0.23): the music stops, the cartridge starts again as PicoTube and the MSX resets after about 2 seconds. PicoTube's A comes back; switching the MSX off and on starts PicoAmp again |
 | F | Add the chosen station (or the one that plays) to the favourites |
 | D or DEL | Remove the chosen station from the favourites (in Internet radio/Favourites) |
@@ -278,6 +279,38 @@ fast as the ESP-01's link.
 * How it works: `engine/pva_usb.c` (the hello "PICOAMP USB 1", the answer "VESP 1", the
   switch between two requests), `engine/pva_usb_pico.c` (TinyUSB's CDC device, Raspberry Pi's
   VID 2E8A, PID 000A); the same UNAPI ESP8266 requests as over the UART.
+
+### Game link
+
+**The game link** (engine 0.26, `PICOAMP.ROM`): **K** opens a page that lists the games in
+[PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp)' games folder (ROMs, disks,
+tapes; `[games]` in its `picoamp.ini`). **Enter** starts one there, in the blueMSX emulator core that
+PicoAmp for Windows runs itself, in a window of its own (full screen on the TV if wanted) with the
+game's sound; from then on this MSX is the game's keyboard and joysticks:
+
+* The whole keyboard goes over as it is: the 11 rows of the key matrix (every key, SHIFT,
+  CTRL, GRAPH, STOP, the F keys ...; not CODE, which the blueMSX core has no key for), read with
+  SNSMAT once a frame and sent when they change (and every half second again). The key click is
+  off while it plays.
+* The joysticks in ports A and B go into the emulated joysticks (directions, buttons A and B).
+* **Hold SELECT and STOP together** for a second: back to the list (every key is let go on
+  the PC). The game goes on; **P** plays it again, **S** stops it (its window closes).
+* Up/Down, Left/Right (a page of 16) choose; ESC, BS or K close the page.
+* It needs the USB cable (the ESP-01 does not know the request); without it the page says so.
+* The game's picture and sound are the PC's for now. The MSX1 as the game's screen (the
+  emulated video chip's memory copied to the MSX's own) is the next step.
+* How it works: the page (`gamelink.asm`) sends `PVA_C_GAME`; the engine (`engine/pva_game.c`)
+  sends it over the cable as a request of its own (`F0h`), next to the ESP requests, one at a
+  time, only the newest input when they come faster than the answers; PicoAmp for Windows
+  (`gamelink.c`, `retrohost.c`) answers and hands the rows and joysticks to the core.
+
+### The game link console (PicoLink)
+
+The link firmware, which boots the MSX straight into the game link with its menu on the PC (Asgard
+style), is its own project: [msx-pico-link](https://github.com/Jzzy-dev/msx-pico-link) (`link.asm`,
+LINK.ROM, `picolink.uf2`). It uses this engine (0.26: `PVA_C_GAME`, its requests 1 input, 6 the
+console's hello) and this firmware, LINK.ROM in PICOAMP.ROM's place. The harness here runs it
+(`test/game_fake.c`; `PICOAMP_MSXMOUSE="t:dx,dy;..."` gives it a mouse in port A).
 
 ### Clock
 
@@ -809,8 +842,8 @@ after it has reported standing still once.
 
 ### Page modules
 
-The clock, weather, news, markets and lyrics pages are modules (`clock.asm`, `weather.asm`,
-`news.asm`, `markets.asm`, `lyrics.asm`): each is assembled to run at the ticker strips' buffer (7 KB in
+The clock, weather, news, markets, lyrics and game link pages are modules (`clock.asm`, `weather.asm`,
+`news.asm`, `markets.asm`, `lyrics.asm`, `gamelink.asm`): each is assembled to run at the ticker strips' buffer (7 KB in
 page 2, free while a page shows) and copied there when the page opens. Each
 starts with a table of jumps (open, tick, frame, keys, info, click, leave)
 that the main program calls. In the COM file they come after the program; in
@@ -885,6 +918,12 @@ the cartridge's 1 MB mapper, in PSRAM behind the same RP2350 cache the
 decoder runs from. So PICOAMP draws only what changed, copies the engine's
 data only when the engine has new data, and draws the oscilloscope 25 times a
 second.
+
+`PICOAMP_MATRIX="t:row,value;..."` sets rows of the keyboard matrix from t seconds on (SNSMAT,
+the ROM), `PICOAMP_JOY="t:value;..."` joystick port A (PSG register 14). With `test/game_fake.c`
+linked in place of `engine/pva_game.c` the engine answers the game link as PicoAmp for
+Windows would (20 games) and prints every input the page sends, e.g.
+`PICOAMP_MATRIX="12:2,0xBF;13:2,0xFF;13.5:7,0xAF;15.5:7,0xFF" ./z80_picoamp PICOAMP.ROM card.img "" "........K..}}^............S.." 18 v.bin font.asm`.
 
 `test/mkimg_picoamp.c` makes a card image with long file names and long tags
 (for the tickers). `test/fatput.c` copies files into a card image, for

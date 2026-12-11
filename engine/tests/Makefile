@@ -8,7 +8,7 @@ ASSETS ?= assets
 CFLAGS = -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -DPVA_HOST \
          -I.. -I../tjpgd -Ihostinc -I$(FATFS)/include -I$(FATFS)/ff15/source -I$(MP3) -I../helixaac
 
-PVA    = ../pva_sonos.c ../pva_media.c ../pva_window.c ../pva_engine.c ../pva_decode.c ../pva_net.c ../pva_esp.c ../pva_dir.c ../pva_eq.c ../pva_viz.c ../pva_json.c ../pva_web.c ../pva_cfg.c ../pva_clock.c ../pva_news.c ../pva_news_cat.c ../pva_markets.c ../pva_markets_cat.c ../pva_art.c ../pva_art_defaults.c ../pva_pics.c ../pva_cover.c ../tjpgd/tjpgd.c
+PVA    = ../pva_sonos.c ../pva_media.c ../pva_window.c ../pva_engine.c ../pva_decode.c ../pva_net.c ../pva_esp.c ../pva_dir.c ../pva_eq.c ../pva_viz.c ../pva_json.c ../pva_web.c ../pva_cfg.c ../pva_clock.c ../pva_news.c ../pva_news_cat.c ../pva_markets.c ../pva_markets_cat.c ../pva_art.c ../pva_art_defaults.c ../pva_pics.c ../pva_cover.c ../pva_game.c ../tjpgd/tjpgd.c
 FATSRC = $(FATFS)/ff15/source/ff.c $(FATFS)/ff15/source/ffunicode.c $(FATFS)/ff15/source/ffsystem.c
 MP3SRC = $(filter-out $(MP3)/buffers.c,$(wildcard $(MP3)/*.c))
 AACSRC = $(wildcard ../helixaac/*.c)
@@ -41,3 +41,9 @@ run: host_pva
 
 clean:
 	rm -rf host_pva buffers.o pva_test.img hostinc
+
+# the game link end to end: PVA_C_GAME (pva_game.c) over the cable to PicoAmp for Windows' test
+# build, which drives a stand-in for openMSX.
+#   make game_e2e && ./game_e2e <win-picoamp>/build/picoamp_test <its config dir> <openMSX log>
+game_e2e: game_e2e.c ../pva_game.c ../pva_usb.c ../pva_esp.c ../pva_internal.h ../pva_proto.h hostinc/ffconf.h
+	$(CC) $(CFLAGS) -o $@ game_e2e.c ../pva_game.c ../pva_usb.c ../pva_esp.c

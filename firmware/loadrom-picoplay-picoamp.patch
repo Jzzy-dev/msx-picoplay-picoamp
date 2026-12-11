@@ -22,7 +22,7 @@ index f47778a..f8abedf 100644
  # add_compile_options(-O3)
  
  # Add executable. Default name is the project name, version 0.1
-@@ -59,6 +72,37 @@ add_executable(loadrom
+@@ -59,6 +72,38 @@ add_executable(loadrom
      storage/sunrise_sd.c
      storage/flash_sd.c
      storage/hw_config.c
@@ -55,12 +55,13 @@ index f47778a..f8abedf 100644
 +    pvaudio/pva_cover.c
 +    pvaudio/tjpgd/tjpgd.c
 +    pvaudio/pva_hal_pico.c
++    pvaudio/pva_game.c
 +    pvaudio/pva_usb.c
 +    pvaudio/pva_usb_pico.c
      )
  
  pico_generate_pio_header(loadrom ${CMAKE_CURRENT_LIST_DIR}/msx_bus.pio)
-@@ -82,10 +126,28 @@ target_link_libraries(loadrom
+@@ -82,10 +127,28 @@ target_link_libraries(loadrom
      hardware_uart
      tinyusb_board
      tinyusb_host
@@ -415,7 +416,7 @@ index bb5438d..167489a 100644
  static inline uint8_t __not_in_flash_func(wifi_read_rom_byte)(const uint8_t *wifi_rom_base, uint16_t addr)
  {
      uint32_t rel = (uint32_t)(addr - 0x4000u);
-@@ -2380,6 +2547,576 @@ void __no_inline_not_in_flash_func(loadrom_sunrise_mapper_sd)(uint32_t offset, b
+@@ -2380,6 +2547,581 @@ void __no_inline_not_in_flash_func(loadrom_sunrise_mapper_sd)(uint32_t offset, b
      }
  }
  
@@ -700,12 +701,17 @@ index bb5438d..167489a 100644
 +// The engine starts only when the MSX sends it its first command (PVTEST,
 +// PicoPlay). Until then core 1 serves only the microSD card for Nextor, so
 +// booting never depends on the player code.
++void pva_usb_hal_poll(void);         // (pvaudio/pva_usb_pico.c)
 +static void __no_inline_not_in_flash_func(core1_pva_task)(void)
 +{
 +    sunrise_sd_init();
 +    while (!pva_command_pending())
 +    {
 +        sunrise_sd_poll();
++        // (the USB cable: the port up and served from the start, so that the PC has it set up
++        // before the MSX starts the engine; else its set-up waited for the engine's first work,
++        // and Windows said "USB device not recognized")
++        if (pva_usb_allowed) pva_usb_hal_poll();
 +        sleep_us(50);
 +    }
 +    pva_core1_init();
