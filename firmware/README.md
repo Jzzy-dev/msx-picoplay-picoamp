@@ -22,6 +22,8 @@ What it changes:
   type); the device stack runs from flash (`CMakeLists.txt`), and the engine's UART ring is
   the USB storage's read buffer (`storage/sunrise_ide.*`: `sunrise_usb_spare_buffer()`; the
   engine's types never start the USB host), so the RAM leaves the heap its room.
+* The game link (engine 0.26, `pvaudio/pva_game.c` in `CMakeLists.txt`): over the same USB
+  serial port, a request of its own (F0h) between the ESP requests; nothing new in `loadrom.c`.
 * PicoTube in the same firmware (`PICOAMP-PICOTUBE.UF2`, see msx-picotube's `tools/dual_uf2.py`):
   `pva_app_switch()` (PVA_C_APP, PicoAmp's Y) checks that a PicoTube image sits 8 MB into the
   flash, leaves a mark in the watchdog's scratch registers 0 and 1 and restarts the chip;

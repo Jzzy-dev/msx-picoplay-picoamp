@@ -42,6 +42,16 @@ https://www.youtube.com/embed/hVLpiqQKfts?si=i2GK5ZjUDZk3-P4l
 |---|---|
 | <img width="2068" height="2262" alt="Picture1" src="https://github.com/user-attachments/assets/efd2d146-1bb1-4904-94c4-b3e852ee332e" /> | <img width="1195" height="1119" alt="PIcoAmpWinlyrics" src="https://github.com/user-attachments/assets/95dddcd8-2f98-4449-ae9b-a03dbd54854f" /> |
 
+**v1.16** (engine 0.26): **the game link.** **K** in `PICOAMP.ROM` lists the games in
+[PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp)' games folder; Enter starts one
+in the blueMSX emulator core inside PicoAmp for Windows (its window, full screen on the TV if wanted; picture and sound there), and this MSX is its keyboard and joystick
+over the USB cable: the whole key matrix, about 60 times a second when it changes, and the
+joysticks into the emulated joysticks. Hold SELECT and STOP to come back to the
+list. A first step: the MSX1 as the game's screen comes next. See `picoamp/README.md`, section
+Game link. PicoTube in `bin/picoamp-picotube*.uf2` is unchanged (1.14).
+The link firmware that boots the MSX straight into it, with a menu on the PC (machine, sound
+cartridges, drives, blueMSX or openMSX, mouse): [PicoLink](https://github.com/Jzzy-dev/msx-pico-link).
+
 **v1.15** (engine 0.25): **bug fix: the freeze on cards with big clusters.** When a folder on
 the card had to grow (a new cluster for its entries), FatFs asked for up to 32 KB to clear
 that cluster; the engine passed the request to the heap instead of refusing it, and the
@@ -179,7 +189,7 @@ PicoAmp on the MSX can be the screen and remote of music that plays somewhere el
 
 | File | What |
 |------|------|
-| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.15, PicoTube 1.14), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
+| `picoamp-picotube_wifi.uf2` | **PicoAmp and PicoTube** in one firmware (v1.16, PicoTube 1.14), with the ESP-01 WiFi: Y in PicoAmp goes to PicoTube, A in PicoTube back |
 | `picoamp-picotube.uf2` | the same without WiFi |
 | `picoamp_wifi.uf2` | **PicoAmp**: flash it and the MSX2 boots into PICOAMP. With the ESP-01 WiFi (internet radio) |
 | `picoamp.uf2` | the same without the ESP-01 (with a USB cable to PicoAmp for Windows: the PC's network) |
@@ -265,7 +275,9 @@ loadrom -pa -w -o picoamp_wifi.uf2
   addresses on its stack: look them up with `arm-none-eabi-addr2line -e build/loadrom.elf`.
   The v1.15 `.uf2` files: the SDK 2.3.1 and Arm GNU Toolchain 14.2.rel1.
 * USB cable test: `make -C .../pvaudio/tests usb_e2e` (see its Makefile): the engine's link
-  over a pty to PicoAmp for Windows' test build.
+  over a pty to PicoAmp for Windows' test build. `game_e2e` does the same for the game link
+  (with PicoAmp for Windows' stand-in for openMSX, `tests/fake_tools/openmsx`).
+  The v1.16 `.uf2` files: the SDK 2.3.1 and Arm GNU Toolchain 14.2.rel1 (heap: 3956 bytes).
 * Libraries: [no-OS-FatFS-SD-SDIO-SPI-RPi-Pico](https://github.com/carlk3/no-OS-FatFS-SD-SDIO-SPI-RPi-Pico)
   and [picomp3lib](https://github.com/ikjordan/picomp3lib) (Helix MP3), the
   [Pico SDK 2.2.0](https://github.com/raspberrypi/pico-sdk) and

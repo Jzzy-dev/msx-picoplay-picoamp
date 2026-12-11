@@ -40,7 +40,7 @@
 
 #define PVA_API_VERSION     1
 #define PVA_FW_MAJOR        0
-#define PVA_FW_MINOR        25      // 0.25: no halt when a folder on the card grows (big clusters; the turbo R report); 0.24: AAC (.AAC, .M4A, AAC and AAC+ radio); 0.23: PVA_C_APP (PicoTube in the same firmware); 0.22: the USB cable (PicoAmp for Windows as the ESP, the PC's network, its https too); 0.21: Network (PicoAmp for Windows' music and DLNA media servers as folders, their songs with a length and seeking); 0.20: PVA_C_CHARSET (accented letters for the MSX's font); 0.19: Sonos rooms (Internet radio/Sonos: a room as the MSX link's screen and remote); 0.18: the MSX link
+#define PVA_FW_MINOR        26      // 0.26: the game link (PVA_C_GAME: the MSX as keyboard and joysticks of a game on the PC); 0.25: no halt when a folder on the card grows (big clusters; the turbo R report); 0.24: AAC (.AAC, .M4A, AAC and AAC+ radio); 0.23: PVA_C_APP (PicoTube in the same firmware); 0.22: the USB cable (PicoAmp for Windows as the ESP, the PC's network, its https too); 0.21: Network (PicoAmp for Windows' music and DLNA media servers as folders, their songs with a length and seeking); 0.20: PVA_C_CHARSET (accented letters for the MSX's font); 0.19: Sonos rooms (Internet radio/Sonos: a room as the MSX link's screen and remote); 0.18: the MSX link
 
 #define PVA_WIN_BASE        0x4000u
 #define PVA_WIN_SIZE        0x1000u
@@ -212,6 +212,21 @@
                                     // the music stops, and some 300 ms after the reply the cartridge starts again as
                                     // PicoTube. The MSX goes to RAM at once and waits about 2 s, then resets (jp 0).
                                     // PVA_E_STATE: no PicoTube in this firmware (engine 0.23)
+#define PVA_C_GAME          0x5C    // the game link (engine 0.26): a game runs on the PC (PicoAmp for Windows starts openMSX), the
+                                    // MSX is its keyboard and joysticks; over the USB cable only. args: u8 length (0: only the
+                                    // answer), the request: u8 PVA_GQ_xxx and its bytes. reply: u8 1 the cable and PicoAmp for
+                                    // Windows are there (0 not), u8 1 a request is on its way, u8 gen (+1 with every answer),
+                                    // u8 0, u16 length, the last answer: u8 the request's PVA_GQ_xxx, u8 PVA_GS_xxx, the PC's
+                                    // status text (0-terminated); LIST's then u16 games in all, u8 here, the names (0-terminated)
+#define PVA_GQ_INPUT        1       // 11 keyboard matrix rows, joystick port A, port B (a 0 bit is pressed)
+#define PVA_GQ_LIST         2       // u16 first, u8 count (at most 16)
+#define PVA_GQ_START        3       // u16 game
+#define PVA_GQ_STOP         4
+#define PVA_GQ_STATUS       5
+#define PVA_GS_IDLE         0       // no game runs
+#define PVA_GS_RUNNING      1       // the emulator runs the game
+#define PVA_GS_NOEMU        2       // PicoAmp for Windows has no emulator set (or it would not start)
+#define PVA_GS_NOGAMES      3       // no games folder, or no games in it
 #define PVA_C_LYRICS        0x59    // args: u16 first row, u8 rows (20 at most; 0: only the head). The words of what the PC
                                     // plays (the MSX link's screen, engine 0.18; the PC wraps them to 40 characters):
                                     // reply: u8 PVA_LY_xxx, u8 gen (+1 when they change), u16 rows, u16 the row of now

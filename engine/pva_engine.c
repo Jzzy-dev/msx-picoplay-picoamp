@@ -2725,6 +2725,7 @@ static int execute(uint8_t code)
         case PVA_C_PIC_DIR: case PVA_C_PIC_NAMES: case PVA_C_PIC_SHOW: case PVA_C_PIC_GET: case PVA_C_PIC_CLOSE: case PVA_C_PIC_COVER:
             args[PVA_ARGS_SIZE - 1] = 0;
             return pva_pics_cmd(code, args, strlen((const char *)args));
+        case PVA_C_GAME:      return pva_game_cmd(args);
         case PVA_C_PLAY_INDEX: return cmd_play_index();
         case PVA_C_PLAY_PATH: return cmd_play_path();
         case PVA_C_PLAY_URL:  return cmd_play_url();
@@ -3174,6 +3175,7 @@ bool pva_core1_poll(void)
         uint8_t g = pva_art_gen();
         pva_art_poll();                 // a cover in the making: a step
         pva_pics_poll();                // a picture in the making: about 2 ms
+        pva_game_poll();                // the game link's requests (the cable)
         if (g != pva_art_gen()) status_dirty = true;
     }
     pva_win[PVA_R_WHERE] = PVA_W_STATUS;

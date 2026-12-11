@@ -97,6 +97,7 @@ uint8_t pva_dec_last_fresult(void);
 #define PVA_FN_UDPCLOSE     9u
 #define PVA_FN_UDPSEND      11u
 #define PVA_FN_UDPRCV       12u
+#define PVA_FN_GAME         240u    // the game link (pva_game.c): PicoAmp for Windows only, over the USB cable
 #define PVA_RC_NO_FREE_CONN 9u      // UNAPI ERR_NO_FREE_CONN
 typedef struct pva_esp_slot
 {
@@ -114,6 +115,10 @@ typedef struct pva_esp_slot
     void   (*data)(const uint8_t *p, size_t n);
 } pva_esp_slot_t;
 void pva_esp_register(pva_esp_slot_t *s);
+// the game link (pva_game.c)
+int  pva_game_cmd(const uint8_t *args);
+void pva_game_poll(void);
+bool pva_usb_on(void);
 bool pva_esp_acquire(void);     // take the link (false: no ESP)
 void pva_esp_release(void);
 bool pva_esp_link_open(void);
