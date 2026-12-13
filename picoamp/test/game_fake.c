@@ -16,6 +16,28 @@ static unsigned inputs;
 
 #include <stdlib.h>
 static unsigned answers;
+// the K page's requests (8 KMENU, 9 KFILES), as PicoAmp for Windows answers them: a few items, the
+// SCC's value changes, the game's list (20 entries: two answers of 16), Start
+static uint8_t f_scc, f_play, f_bar, f_pcv, f_win;
+static char f_game[40] = "None (BASIC)";
+static size_t f_items(uint8_t *o)
+{
+    static const uint8_t ids[] = { 0, 2, 3, 4, 5, 10 };
+    const char *v[] = { "", f_game, "(none)", "blueMSX", "MSX2+ - C-BIOS", f_scc ? "SCC" : "off" };
+    size_t k = 0;
+    o[k++] = (uint8_t)(f_play | 2);
+    o[k++] = f_bar;
+    o[k++] = f_pcv;
+    o[k++] = sizeof ids;
+    for (size_t i = 0; i < sizeof ids; i++) { o[k++] = ids[i]; strcpy((char *)o + k, v[i]); k += strlen(v[i]) + 1; }
+    return k;
+}
+static void f_entry(int i, char *t)
+{
+    if (i == 0) strcpy(t, " None (BASIC)");
+    else if (i == 1) strcpy(t, " [..] the folder above");
+    else sprintf(t, " Game %02d.rom", i - 1);
+}
 static void answer(uint8_t op, const uint8_t *r, size_t n)
 {
     const char *q = getenv("GAME_FAKE_QUIET");
@@ -28,6 +50,41 @@ static void answer(uint8_t op, const uint8_t *r, size_t n)
     ans[k++] = running >= 0 ? PVA_GS_RUNNING : PVA_GS_IDLE;
     memcpy(ans + k, text, strlen(text) + 1);
     k += strlen(text) + 1;
+    if (op == 8 && n >= 7)
+    {
+        uint8_t act = r[4], item = r[5], arg = r[6];
+        // (GAME_FAKE_WINDOW=ms: then the window's own keys move its bar to Emulator and change the SCC)
+        const char *w = getenv("GAME_FAKE_WINDOW");
+        if (w && !f_win && pva_hal_millis() >= (uint32_t)atoi(w)) { f_win = 1; f_bar = 4; f_pcv++; f_scc ^= 1; }
+        if (act == 4) f_bar = item;
+        if (act == 1 && item == 10) f_scc ^= 1;
+        if (act == 2 && item == 0) f_play = 1;
+        printf("[game] kmenu act %u item %u arg %u\n", act, item, arg);
+        ans[k++] = act;
+        k += f_items(ans + k);
+    }
+    if (op == 9 && n >= 5)
+    {
+        uint8_t act = r[1];
+        unsigned index = r[3] | r[4] << 8, total = 20, sel = 0;
+        printf("[game] kfiles act %u item %u index %u\n", act, r[2], index);
+        if (act == 2)
+        {
+            if (index >= 2) { f_entry((int)index, f_game); memmove(f_game, f_game + 1, strlen(f_game)); ans[k++] = 1; goto done; }
+            index = 0;      // (a folder: the same list)
+        }
+        if (act == 0) index = 0;
+        ans[k++] = 0;
+        ans[k++] = (uint8_t)total; ans[k++] = 0;
+        ans[k++] = (uint8_t)sel; ans[k++] = 0;
+        ans[k++] = (uint8_t)index; ans[k++] = 0;
+        size_t nat = k++;
+        strcpy((char *)ans + k, " C:/MSX Games"); k += 14;
+        uint8_t c = 0;
+        for (unsigned i = index; i < total && c < 16; i++, c++) { char t[40]; f_entry((int)i, t); strcpy((char *)ans + k, t); k += strlen(t) + 1; }
+        ans[nat] = c;
+    }
+done:
     if (op == PVA_GQ_LIST)
     {
         unsigned first = n >= 3 ? (unsigned)(r[1] | r[2] << 8) : 0, count = n >= 4 ? r[3] : 16, here = 0;
@@ -60,7 +117,7 @@ int pva_game_cmd(const uint8_t *args)
                 memcpy(last_in, r + 1, k);
                 printf("[game] input %u:", ++inputs);
                 for (size_t i = 0; i < k; i++) printf(" %02X", r[1 + i]);
-                printf("\n");
+                printf(" (%u ms)\n", (unsigned)pva_hal_millis());
             }
             break;
         case PVA_GQ_START: running = r[1] | r[2] << 8; printf("[game] start %d\n", running); break;
