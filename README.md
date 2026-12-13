@@ -42,6 +42,20 @@ https://www.youtube.com/embed/hVLpiqQKfts?si=i2GK5ZjUDZk3-P4l
 |---|---|
 | <img width="2068" height="2262" alt="Picture1" src="https://github.com/user-attachments/assets/efd2d146-1bb1-4904-94c4-b3e852ee332e" /> | <img width="1195" height="1119" alt="PIcoAmpWinlyrics" src="https://github.com/user-attachments/assets/95dddcd8-2f98-4449-ae9b-a03dbd54854f" /> |
 
+**v1.17**: **the game link's menu on the MSX.** **K** shows PicoAmp for Windows' whole game link
+menu (the game, the machine, the emulator, the sound cartridges, the drives, the video options ...)
+on the MSX itself, steered from its keyboard, as PicoLink does on the PC's screen; Start plays the
+game on the PC with this MSX as its keyboard and joysticks, SELECT + STOP brings the menu back,
+`< Back to PicoAmp` returns. Needs PicoAmp for Windows with the menu copy (its game link of
+13 December 2026 or later). See `picoamp/README.md`, section Game link.
+
+**v1.17**: **the game link's menu on the MSX.** **K** is now PicoLink's whole menu (the game, the
+machine, the emulator, the sound cartridges, the drives, the video options ...) built into the MSX
+page itself: moving through it is instant; PicoAmp for Windows gives the values, the lists and
+starts the game, which then plays on the PC with this MSX as its keyboard and joysticks (SELECT +
+STOP: the menu again; ESC in the menu: back to PicoAmp). Needs PicoAmp for Windows with the K
+page's requests (its game link of 13 December 2026 or later). See `picoamp/README.md`, Game link.
+
 **v1.16** (engine 0.26): **the game link.** **K** in `PICOAMP.ROM` lists the games in
 [PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp)' games folder; Enter starts one
 in the blueMSX emulator core inside PicoAmp for Windows (its window, full screen on the TV if wanted; picture and sound there), and this MSX is its keyboard and joystick

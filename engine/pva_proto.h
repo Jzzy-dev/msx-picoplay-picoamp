@@ -223,6 +223,9 @@
 #define PVA_GQ_START        3       // u16 game
 #define PVA_GQ_STOP         4
 #define PVA_GQ_STATUS       5
+#define PVA_GQ_CONSOLE      6       // PicoLink's hello: the MSX's ID bytes (002Bh-002Dh), u8 flags (bit 0: it just started)
+#define PVA_GQ_KMENU        8       // PicoAmp's K page, its own menu: the ID bytes, u8 act, u8 item, u8 arg (picoamp/gamelink.asm)
+#define PVA_GQ_KFILES       9       // the K page's lists: u8 act, u8 item, u16 index
 #define PVA_GS_IDLE         0       // no game runs
 #define PVA_GS_RUNNING      1       // the emulator runs the game
 #define PVA_GS_NOEMU        2       // PicoAmp for Windows has no emulator set (or it would not start)

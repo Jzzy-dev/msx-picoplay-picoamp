@@ -16,6 +16,9 @@
 //   3 START   u16 game: the emulator starts with it
 //   4 STOP    the emulator closes
 //   5 STATUS  (nothing)
+//   6 CONSOLE PicoLink's hello (LINK.ROM): the MSX's ID bytes, flags
+//   8 KMENU   PicoAmp's K page (its own menu): the values, one changed, Start, back
+//   9 KFILES  the K page's lists (the game, the machine, the drives' files)
 // The answer starts with the same byte, then u8 PVA_GS_xxx, the PC's status text
 // (0-terminated); LIST's then has u16 games in all, u8 here, their names
 // (0-terminated each).

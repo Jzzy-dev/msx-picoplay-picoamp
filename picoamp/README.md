@@ -282,27 +282,37 @@ fast as the ESP-01's link.
 
 ### Game link
 
-**The game link** (engine 0.26, `PICOAMP.ROM`): **K** opens a page that lists the games in
-[PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp)' games folder (ROMs, disks,
-tapes; `[games]` in its `picoamp.ini`). **Enter** starts one there, in the blueMSX emulator core that
-PicoAmp for Windows runs itself, in a window of its own (full screen on the TV if wanted) with the
-game's sound; from then on this MSX is the game's keyboard and joysticks:
+**The game link** (v1.17, engine 0.26, `PICOAMP.ROM`): **K** opens PicoLink's menu on this MSX,
+its own: the labels, the cursor and the scrolling are in the page, so going through it is instant
+and sends nothing. [PicoAmp for Windows](https://github.com/Jzzy-dev/win-picoamp) gives only what
+is its: the values (the game and cartridge 2, the emulator, the machine, the RAM mapper, the sound
+cartridges, the drives, the video options, the mouse ...), a value changed (Left/Right, or Enter),
+the lists to choose from, and Start.
 
-* The whole keyboard goes over as it is: the 11 rows of the key matrix (every key, SHIFT,
-  CTRL, GRAPH, STOP, the F keys ...; not CODE, which the blueMSX core has no key for), read with
-  SNSMAT once a frame and sent when they change (and every half second again). The key click is
-  off while it plays.
-* The joysticks in ports A and B go into the emulated joysticks (directions, buttons A and B).
-* **Hold SELECT and STOP together** for a second: back to the list (every key is let go on
-  the PC). The game goes on; **P** plays it again, **S** stops it (its window closes).
-* Up/Down, Left/Right (a page of 16) choose; ESC, BS or K close the page.
-* It needs the USB cable (the ESP-01 does not know the request); without it the page says so.
-* The game's picture and sound are the PC's for now. The MSX1 as the game's screen (the
-  emulated video chip's memory copied to the MSX's own) is the next step.
-* How it works: the page (`gamelink.asm`) sends `PVA_C_GAME`; the engine (`engine/pva_game.c`)
-  sends it over the cable as a request of its own (`F0h`), next to the ESP requests, one at a
-  time, only the newest input when they come faster than the answers; PicoAmp for Windows
-  (`gamelink.c`, `retrohost.c`) answers and hands the rows and joysticks to the core.
+* **Up/Down** choose, **Left/Right** change a value, **Enter** on Start / Back to the game / Reset
+  the MSX, or on the game, cartridge 2, the machine, the hard disk or floppy A: its list (the PC's
+  folders and drives; Up/Down, Left/Right 16 at a time, Enter goes into a folder or chooses, ESC back).
+* **ESC**: back to PicoAmp, at any time in the menu (a game that runs goes on, with the PC's keys).
+* The MSX's menu and the menu in PicoAmp for Windows' window go together: the window's bar follows
+  this cursor (each move is told, nothing waited for), and a few times a second, when no key was
+  pressed for a moment, the page asks for the values: what was changed in the window shows here
+  (only the rows changed), its bar's moves too, and a game started there makes this MSX its keyboard.
+* **Start** plays the game on the PC (its picture and sound there, full screen on the TV if wanted);
+  this MSX is then its keyboard and joysticks: the 11 rows of the key matrix and both joysticks,
+  whenever they change, read each interrupt in a loop of its own while the game plays (as PicoLink:
+  a press or a key let go reaches the PC in a few milliseconds; every half second again). The
+  key click is off while it plays.
+* **Hold SELECT and STOP** for a second while it plays: the menu again (the game waits).
+* It needs the USB cable (the ESP-01 does not know the request); without it the page says so (ESC,
+  BS or K back).
+* How it works: `PVA_C_GAME`'s requests 8 KMENU (the MSX's ID bytes, act: 0 the values (the console
+  opens on the PC; a game waits), 1 a value changed, 2 Enter on Start / Reset, 3 back to PicoAmp, 4
+  the cursor's item, 5 only the values; answer: the act, flags (bit 0 a game runs, bit 1 the menu is
+  open), the window's bar, a count of the window's own keys, the items shown with their numbers and
+  values, the labels are the MSX's) and 9 KFILES (act 0 a list at the one chosen, 1 its entries from an index, 2 one chosen:
+  a folder's list, else done; answer: the count, the one chosen, the first, the folder, at most 16
+  entries). The page asks and waits for its answer (a few frames over the cable); only moving the cursor past a list's 16 asks for the next 16.
+* The harness: `test/game_fake.c` answers both with a small menu and a list of 20 games.
 
 ### The game link console (PicoLink)
 
