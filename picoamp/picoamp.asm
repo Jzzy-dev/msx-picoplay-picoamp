@@ -4815,8 +4815,11 @@ cov_isr_src:
         ld a,#8F
         out (VDP_C),a
         in a,(VDP_C)
-        rrca
-        jr nc,.nf
+        ; H.KEYI can see a latched FH after split_kill. Only switch palettes
+        ; when both FH and split_on (0 or 1) are set: pages reuse the buffers.
+        ld hl,split_on
+        and (hl)
+        jr z,.nf
     IFDEF DIAG
         ld hl,(dg_lines)
         inc hl
